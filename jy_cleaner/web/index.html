@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-ui-text="html_001">JY File Cleaner v2.3.0 — 올인원 Windows 파일 관리자</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ---------------- Sidebar ---------------- -->
+  <aside class="sidebar">
+    <div class="brand-section">
+      <div class="brand-emblem" aria-hidden="true">
+        <div class="brand-orbit"></div>
+        <div class="brand-cube"><span></span><span></span><span></span></div>
+      </div>
+      <div class="brand-copy">
+        <div class="brand-title">JY File Cleaner</div>
+        <div class="brand-subtitle"><!--ui:html_002-->파일 정리 · 분석 · 관리</div>
+      </div>
+    </div>
+
+    <ul class="nav-menu">
+      <li><button data-ui-title="html_003" type="button" title="대시보드" aria-current="page" class="nav-item active" onclick="switchNav('dashboard', this)">
+        <span class="nav-icon" aria-hidden="true">&#x25A5;</span>
+        <span data-ui-text="nav_dashboard">통합 대시보드</span>
+      </button></li>
+      <li><button data-ui-title="html_005" type="button" title="디스크·파일 정리" class="nav-item" onclick="switchNav('cleaner', this)">
+        <span class="nav-icon" aria-hidden="true">&#x2315;</span>
+        <span data-ui-text="nav_cleaner">디스크·파일 정리</span>
+      </button></li>
+      <li><button data-ui-title="html_006" type="button" title="스마트 파일 정리" class="nav-item" onclick="switchNav('downloads', this)">
+        <span class="nav-icon" aria-hidden="true">&#x21E9;</span>
+        <span data-ui-text="nav_downloads">스마트 파일 정리</span>
+      </button></li>
+
+      <li><button data-ui-title="html_007" type="button" title="중복 파일 탐색" class="nav-item" onclick="switchNav('duplicates', this)">
+        <span class="nav-icon icon-duplicates" aria-hidden="true"></span>
+        <span data-ui-text="nav_duplicates">중복 파일 정밀 탐색</span>
+      </button></li>
+      <li><button data-ui-title="html_009" type="button" title="유사 사진 탐색" class="nav-item" onclick="switchNav('photos', this)">
+        <span class="nav-icon" aria-hidden="true">&#x25A3;</span>
+        <span data-ui-text="nav_photos">유사 사진 탐색</span>
+      </button></li>
+
+      <li><button data-ui-title="html_010" type="button" title="파일 편의 도구" class="nav-item" onclick="switchNav('tools', this)">
+        <span class="nav-icon" aria-hidden="true">&#x2318;</span>
+        <span data-ui-text="nav_tools">파일 편의 도구</span>
+      </button></li>
+      <li><button data-ui-title="html_011" type="button" title="백업·폴더 비교" class="nav-item" onclick="switchNav('diff', this)">
+        <span class="nav-icon" aria-hidden="true">&#x21C4;</span>
+        <span data-ui-text="nav_diff">백업·폴더 비교</span>
+      </button></li>
+      <li><button data-ui-title="html_012" type="button" title="설명서 & 정보" class="nav-item" onclick="switchNav('about', this)">
+        <span class="nav-icon" aria-hidden="true">&#x24D8;</span>
+        <span data-ui-text="nav_about">설명서 및 안전 정보</span>
+      </button></li>
+    </ul>
+    <div class="sidebar-grid" aria-hidden="true"></div>
+  </aside>
+
+  <!-- ---------------- Main Area ---------------- -->
+  <div class="main-wrapper">
+    <!-- Header -->
+    <header class="top-header">
+      <div class="header-title-box">
+        <span class="nav-icon header-icon" id="page-icon" aria-hidden="true">&#x25A5;</span>
+        <div>
+          <h1 class="header-title" id="page-title"><!--ui:html_004-->통합 대시보드</h1>
+          <p class="header-description" id="page-description"><!--ui:html_014-->검사 결과를 확인하고 자주 쓰는 도구를 실행합니다.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-outline" id="btn-header-help" onclick="openCurrentMenuHelp()"><!--ui:html_015-->ⓘ 사용 방법</button>
+        <span class="policy-badge"><span aria-hidden="true">✓</span><!--ui:html_016--> 보호 정책 적용</span>
+      </div>
+    </header>
+
+    <!-- Content Area -->
+    <main class="content-area">
+      <p id="cleanup-history-save-error" class="help-section-card" role="alert" hidden></p>
+      <!-- ======================================================== -->
+      <!-- VIEW 1: 대시보드                                         -->
+      <!-- ======================================================== -->
+      <section class="view-panel active" id="view-dashboard">
+        <div class="card dashboard-actions">
+          <div class="card-title">
+            <span><!--ui:html_017-->빠른 작업</span>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-primary" onclick="quickNav('cleaner')"><!--ui:html_018-->🔍 디스크 정밀 검사 시작</button>
+            <button class="btn btn-outline" onclick="quickNav('downloads')"><!--ui:html_019-->📥 스마트 파일 정리</button>
+            <button class="btn btn-outline" onclick="quickNav('duplicates')"><!--ui:html_020-->👥 완전 중복 파일 탐색</button>
+            <button class="btn btn-outline" onclick="quickNav('photos')"><!--ui:html_021-->🖼️ 유사/연사 사진 탐색</button>
+            <button class="btn btn-outline" onclick="quickNav('tools')"><!--ui:html_022-->🛠️ 파일명 일괄 변경</button>
+          </div>
+        </div>
+
+        <div class="cards-grid-4">
+          <div data-ui-title="html_023" class="metric-card" id="dash-safe-card" onclick="onDashboardCardClick('safe')" title="클릭 시 '디스크 정리 > 안전 정리' 목록으로 이동">
+            <div class="metric-label"><!--ui:html_024-->🟢 안전 정리 가능 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--safe);" id="dash-safe-size">0 B</div>
+            <div class="metric-sub" id="dash-safe-count"><!--ui:html_025-->임시·캐시·로그 파일 (클릭하여 확인)</div>
+          </div>
+          <div data-ui-title="html_026" class="metric-card" id="dash-review-card" onclick="onDashboardCardClick('review')" title="클릭 시 '디스크 정리 > 검토 대상' 목록으로 이동">
+            <div class="metric-label"><!--ui:html_027-->🟡 검토 필요 항목 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--review);" id="dash-review-size">0 B</div>
+            <div class="metric-sub" id="dash-review-count"><!--ui:html_028-->사본·백업·검토 대상 (클릭하여 확인)</div>
+          </div>
+          <div data-ui-title="html_029" class="metric-card" id="dash-large-card" onclick="onDashboardCardClick('top20')" title="클릭 시 '대용량 TOP 20' 분석 화면으로 이동">
+            <div class="metric-label"><!--ui:html_030-->🔵 대용량 파일 점유 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--primary);" id="dash-large-size">0 B</div>
+            <div class="metric-sub" id="dash-large-count"><!--ui:html_031-->TOP 20 대용량 항목 (클릭하여 확인)</div>
+          </div>
+          <div data-ui-title="html_032" class="metric-card" id="dash-protected-card" onclick="onDashboardCardClick('protected')" title="클릭 시 '보호 정책' 안내 및 목록으로 이동">
+            <div class="metric-label"><!--ui:html_033-->⚪ 보호된 시스템/코드 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--text-dim);" id="dash-protected-size">0 B</div>
+            <div class="metric-sub" id="dash-protected-count"><!--ui:html_034-->분석 결과의 보호 항목</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span><!--ui:html_035-->파일 정리 보호 정책</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.8; color: var(--text-muted);">
+            <div>• <strong><!--ui:html_036-->휴지통 이동:</strong><!--ui:html_037--> 이동 전에 보호 상태를 다시 검사합니다. Windows가 이동을 거부하면 오류를 표시합니다.</div>
+            <div>• <strong><!--ui:html_038-->동기화 경로 보호:</strong><!--ui:html_039--> OneDrive 등 감지된 동기화 경로는 정리 대상에서 차단합니다.</div>
+            <div>• <strong><!--ui:html_040-->중복 파일 보존:</strong><!--ui:html_041--> 보존할 사본을 확인할 수 없으면 선택한 파일을 이동하지 않습니다.</div>
+            <div>• <strong><!--ui:html_042-->목적지 충돌 검사:</strong><!--ui:html_043--> 다운로드 이동 미리보기에서 중복 이름을 구분합니다. 승인 후 대상 경로가 달라지면 해당 항목을 차단합니다.</div>
+          </div>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--primary); background: linear-gradient(180deg, var(--accent-wash) 0%, transparent 100%);">
+          <div class="card-title">
+            <span><!--ui:html_044-->🚀 처음 사용하는 분을 위한 3단계 안심 가이드</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; margin-top: 8px;">
+            <div style="padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg);">
+              <div style="font-weight: 700; color: var(--primary); margin-bottom: 6px; font-size: 13px;"><!--ui:html_045-->1단계: 검사할 폴더 선택</div>
+              <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;"><!--ui:html_046-->
+                상단에서 C드라이브, 사용자 폴더, 또는 정리를 원하는 폴더를 선택합니다.
+              </div>
+            </div>
+            <div style="padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg);">
+              <div style="font-weight: 700; color: var(--primary); margin-bottom: 6px; font-size: 13px;"><!--ui:html_047-->2단계: 검사 시작</div>
+              <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;"><!--ui:html_048-->
+                [디스크 검사]를 누르면 파일이 안전하게 분석됩니다. 분석 중에는 원본 파일이 전혀 변경되지 않습니다.
+              </div>
+            </div>
+            <div style="padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg);">
+              <div style="font-weight: 700; color: var(--primary); margin-bottom: 6px; font-size: 13px;"><!--ui:html_049-->3단계: 정리 항목 확인 및 휴지통 이동</div>
+              <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;"><!--ui:html_050-->
+                분석 결과를 확인하고 [정리 시뮬레이션]으로 사전 검증 후, 안전하게 휴지통으로 이동합니다.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 2: 디스크·파일 정리                                  -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-cleaner">
+        <details class="help-section-card" id="protected-folders" ontoggle="if (this.open) refreshProtectedFolders()">
+          <summary><!--ui:html_051-->사용자 지정 보호 폴더</summary>
+          <p><!--ui:html_052-->등록한 폴더와 하위 항목에 대한 정리·이동·삭제가 차단됩니다. 시스템 및 OneDrive 보호는 계속 적용됩니다.</p>
+          <form id="protected-folder-form" onsubmit="event.preventDefault(); changeProtectedFolder(document.getElementById('protected-folder-path').value, true)">
+            <div class="control-bar">
+              <input data-ui-aria-label="html_053" data-ui-placeholder="html_053" type="text" class="input-text" id="protected-folder-path" aria-label="보호할 폴더의 전체 경로" placeholder="보호할 폴더의 전체 경로" required>
+              <button type="button" class="btn btn-outline" onclick="browseFolder('protected-folder-path')"><!--ui:html_054-->찾아보기…</button>
+              <button type="submit" class="btn btn-primary"><!--ui:html_055-->등록</button>
+            </div>
+          </form>
+          <p id="protected-folders-status" role="status"></p>
+          <ul id="protected-folders-list"></ul>
+        </details>
+        <details class="help-section-card" id="cleanup-history" ontoggle="if (this.open) loadCleanupHistory()">
+          <summary><!--ui:html_056-->정리 작업 이력</summary>
+          <p id="cleanup-history-status" role="status"></p>
+          <div class="control-bar">
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadCleanupHistory()"><!--ui:html_057-->최신 이력</button>
+            <button type="button" class="btn btn-outline btn-sm" id="cleanup-history-newer" disabled><!--ui:html_058-->이전 페이지</button>
+            <button type="button" class="btn btn-outline btn-sm" id="cleanup-history-older" disabled><!--ui:html_059-->다음 페이지</button>
+          </div>
+          <div style="overflow-x: auto;">
+            <table data-ui-aria-label="html_056" class="data-table" aria-label="정리 작업 이력">
+              <thead>
+                <tr><th><!--ui:html_060-->작업 일시</th><th><!--ui:html_061-->종류</th><th><!--ui:html_062-->원본</th><th><!--ui:html_063-->목적지</th><th><!--ui:html_064-->처리 용량</th><th><!--ui:html_065-->상태</th><th><!--ui:html_066-->상세</th></tr>
+              </thead>
+              <tbody id="cleanup-history-rows"></tbody>
+            </table>
+          </div>
+        </details>
+        <!-- Control Bar -->
+        <div class="control-bar">
+          <input data-ui-placeholder="html_067" type="text" class="input-text" id="cleaner-path" placeholder="검사할 폴더 또는 드라이브를 선택하세요...">
+          <button class="btn btn-outline" onclick="browseFolder('cleaner-path')"><!--ui:html_054-->찾아보기…</button>
+          <button class="btn btn-primary" id="btn-cleaner-scan" onclick="startCleanerScan()"><!--ui:html_068-->🔍 검사 시작</button>
+          <button class="btn btn-danger" id="btn-cleaner-cancel" onclick="cancelCleanerScan()" disabled><!--ui:html_069-->⏹️ 취소</button>
+        </div>
+
+        <!-- Progress Box -->
+        <div class="progress-card" id="cleaner-progress-box" style="display: none;">
+          <div class="progress-info">
+            <span id="cleaner-stage-lbl"><!--ui:html_070-->검사 준비 중...</span>
+            <span id="cleaner-stats-lbl"><!--ui:html_071-->파일: 0개 | 후보: 0 B</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar" id="cleaner-progress-bar"></div>
+          </div>
+          <div class="progress-detail" id="cleaner-path-lbl"><!--ui:html_072-->경로: -</div>
+        </div>
+
+        <details class="help-section-card" id="extension-usage" ontoggle="if (this.open) refreshExtensionUsage()">
+          <summary><!--ui:html_073-->파일 유형·확장자별 용량 통계</summary>
+          <p><!--ui:html_074-->선택 경로에서 용량을 확인한 일반 파일의 논리 크기입니다. 드라이브 전체 사용량과는 다릅니다. 접근할 수 없는 항목과 탐색에서 제외된 링크·정션·폴더는 집계에서 제외됩니다.</p>
+          <p id="extension-usage-status" role="status"><!--ui:html_075-->검사를 완료하면 통계가 표시됩니다.</p>
+          <div class="extension-usage-layout" id="extension-usage-data" hidden>
+            <div class="extension-usage-types">
+              <h4><!--ui:html_076-->파일 유형별 용량</h4>
+              <div class="extension-usage-chart" id="extension-usage-chart" aria-hidden="true"></div>
+              <ul data-ui-aria-label="html_077" id="extension-usage-legend" aria-label="파일 유형별 용량과 파일 수"></ul>
+            </div>
+            <table data-ui-aria-label="html_078" class="data-table" aria-label="확장자별 분석 용량">
+              <thead><tr><th><!--ui:html_079-->확장자</th><th><!--ui:html_080-->용량</th><th><!--ui:html_081-->파일 수</th><th><!--ui:html_082-->용량 비율</th></tr></thead>
+              <tbody id="extension-usage-rows"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="help-section-card" id="folder-treemap" ontoggle="if (this.open && !this.dataset.path) loadFolderTreemap()">
+          <summary><!--ui:html_083-->폴더별 디스크 용량 트리맵</summary>
+          <p id="folder-treemap-status" role="status"><!--ui:html_084-->검사를 완료하면 트리맵이 표시됩니다.</p>
+          <div id="folder-treemap-content" hidden>
+            <p><!--ui:html_085-->사각형 면적은 현재 폴더에서 확인한 논리 용량에 비례합니다. 접근 제한·보호 정책·링크 제외 등으로 확인하지 못한 용량은 면적에 포함되지 않습니다.</p>
+            <div class="control-bar">
+              <button type="button" class="btn btn-outline btn-sm" id="folder-treemap-up"><!--ui:html_086-->상위 폴더</button>
+              <button type="button" class="btn btn-outline btn-sm" id="folder-treemap-down"><!--ui:html_087-->선택 폴더로 이동</button>
+              <button type="button" class="btn btn-outline btn-sm" id="folder-treemap-open"><!--ui:html_088-->탐색기에서 열기</button>
+            </div>
+            <div data-ui-aria-label="html_089" id="folder-treemap-plot" class="folder-treemap-plot" role="group" aria-label="분석 용량 비례 사각형"></div>
+            <label id="folder-treemap-extra-label" hidden><!--ui:html_090-->기타·0 B·미확인 하위 폴더
+              <select id="folder-treemap-extra" class="input-text"></select>
+            </label>
+            <p id="folder-treemap-selection" role="status"></p>
+            <p id="folder-treemap-direct"></p>
+          </div>
+        </details>
+
+        <!-- 4 Metrics -->
+        <div class="cards-grid-4">
+          <div data-ui-title="html_091" class="metric-card" id="cleaner-card-safe" onclick="onCleanerCardClick('safe')" style="cursor: pointer;" title="클릭 시 안전 정리 대상 목록으로 필터링">
+            <div class="metric-label"><!--ui:html_024-->🟢 안전 정리 가능 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--safe);" id="c-card-safe">0 B</div>
+            <div class="metric-sub" id="c-card-safe-cnt"><!--ui:html_092-->0개 파일</div>
+          </div>
+          <div data-ui-title="html_093" class="metric-card" id="cleaner-card-review" onclick="onCleanerCardClick('review')" style="cursor: pointer;" title="클릭 시 검토 필요 항목 목록으로 필터링">
+            <div class="metric-label"><!--ui:html_027-->🟡 검토 필요 항목 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--review);" id="c-card-review">0 B</div>
+            <div class="metric-sub" id="c-card-review-cnt"><!--ui:html_092-->0개 파일</div>
+          </div>
+          <div data-ui-title="html_094" class="metric-card" id="cleaner-card-large" onclick="onCleanerCardClick('large')" style="cursor: pointer;" title="클릭 시 대용량 점유 목록으로 필터링">
+            <div class="metric-label"><!--ui:html_095-->🔵 대용량 점유 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--primary);" id="c-card-large">0 B</div>
+            <div class="metric-sub" id="c-card-large-cnt"><!--ui:html_092-->0개 파일</div>
+          </div>
+          <div data-ui-title="html_096" class="metric-card" id="cleaner-card-protected" onclick="onCleanerCardClick('protected')" style="cursor: pointer;" title="클릭 시 보호 파일 목록으로 필터링">
+            <div class="metric-label"><!--ui:html_097-->⚪ 보호 파일 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" style="color: var(--text-dim);" id="c-card-protected">0 B</div>
+            <div class="metric-sub" id="c-card-protected-cnt"><!--ui:html_098-->코드 및 OS 보호</div>
+          </div>
+        </div>
+
+        <!-- Sub Tabs -->
+        <div class="segment-bar">
+          <button class="segment-item active" onclick="switchCleanerSubtab('list', this)"><!--ui:html_099-->📋 정리 대상 목록</button>
+          <button class="segment-item" onclick="switchCleanerSubtab('top20', this)"><!--ui:html_100-->📊 TOP 20 대용량 점유</button>
+          <button class="segment-item" onclick="switchCleanerSubtab('empty', this)"><!--ui:html_101-->📁 빈 폴더 탐색</button>
+          <button class="segment-item" onclick="switchCleanerSubtab('zero', this)"><!--ui:html_102-->📄 0바이트 파일 탐색</button>
+          <button class="segment-item" onclick="switchCleanerSubtab('search', this)" data-ui-text="search_tab">🔍 통합 파일 검색</button>
+        </div>
+
+        <!-- Subtab 1: Candidate List -->
+        <div id="c-subtab-list" class="table-wrapper">
+          <div class="table-header-bar">
+            <div class="table-header-title">
+              <span><!--ui:html_104-->정리 대상 파일 목록</span>
+              <span style="font-size: 11px; color: var(--text-muted);" id="c-list-total-lbl"><!--ui:html_105-->(총 0개)</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <select class="select-box" id="c-filter-select" onchange="changeCleanerFilter()">
+                <option value="ALL"><!--ui:html_106-->전체 보기</option>
+                <option value="SAFE"><!--ui:html_107-->안전 정리 대상 (캐시·임시)</option>
+                <option value="REVIEW"><!--ui:html_108-->검토 필요 항목 (사본·백업)</option>
+                <option value="ANALYSIS"><!--ui:html_109-->대용량 점유 / 추가 분석 대상</option>
+                <option value="PROTECTED"><!--ui:html_110-->보호 파일 (클라우드/OS/소스코드)</option>
+              </select>
+              <button class="btn btn-outline btn-sm" id="c-btn-clear-hidden" style="display: none;" onclick="clearCleanerHiddenSelections()"><!--ui:html_111-->⚠️ 다른 필터 선택 해제</button>
+              <button data-ui-title="html_112" class="btn btn-outline btn-sm" onclick="toggleSelectAllCleaner()" title="현재 필터 화면에서 선택 가능한 모든 파일을 선택하거나 해제합니다 (보호 파일 제외)"><!--ui:html_113-->현재 화면 전체 선택/해제</button>
+              <button class="btn btn-outline btn-sm" id="btn-dry-run-cleaner" onclick="simulateCleanerDryRun()"><!--ui:html_114-->🔍 시뮬레이션 (Dry Run)</button>
+              <button class="btn btn-danger btn-sm" id="btn-recycle-cleaner" onclick="recycleSelectedCleaner()" disabled><!--ui:html_115-->🗑️ 선택 항목 휴지통 이동</button>
+            </div>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 40px; text-align: center;"><input type="checkbox" id="c-th-chk" onchange="onCleanerHeaderCheck(this)"></th>
+                <th style="width: 110px;"><!--ui:html_116-->분류</th>
+                <th><!--ui:html_117-->파일명 및 경로</th>
+                <th style="width: 85px; text-align: right;"><!--ui:html_118-->크기</th>
+                <th style="width: 150px;"><!--ui:html_119-->추천 조치</th>
+              </tr>
+            </thead>
+            <tbody id="c-tbody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_120-->검사할 폴더를 선택하고 [검사 시작]을 누르세요.</td></tr>
+            </tbody>
+          </table>
+
+          <div class="pagination-bar">
+            <button class="btn btn-outline btn-sm" id="c-btn-prev" onclick="cleanerPrevPage()"><!--ui:html_121-->◀ 이전</button>
+            <span id="c-page-lbl">0 / 0</span>
+            <button class="btn btn-outline btn-sm" id="c-btn-next" onclick="cleanerNextPage()"><!--ui:html_122-->다음 ▶</button>
+          </div>
+
+          <!-- File Detailed Analysis Card -->
+          <div class="card" id="c-detail-panel" style="display: none; margin: 12px; background: var(--surface-inset); border: 1px solid var(--border);">
+            <div class="card-title" style="font-size: 13px; font-weight: 700; color: var(--navy); display: flex; justify-content: space-between;">
+              <span id="c-detail-title"><!--ui:html_123-->📄 파일 상세 안전성 분석 보고</span>
+              <button class="btn btn-outline btn-sm" onclick="closeCleanerDetailPanel()"><!--ui:html_124-->닫기</button>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; line-height: 1.6; margin-top: 8px;">
+              <div><strong><!--ui:html_125-->• 파일 정체:</strong> <span id="c-detail-role">-</span></div>
+              <div><strong><!--ui:html_126-->• 관련 앱/용도:</strong> <span id="c-detail-app">-</span></div>
+              <div><strong><!--ui:html_127-->• 탐지 및 추천 사유:</strong> <span id="c-detail-reason">-</span></div>
+              <div><strong><!--ui:html_128-->• 정리 시 영향:</strong> <span id="c-detail-impact">-</span></div>
+              <div style="grid-column: span 2;"><strong><!--ui:html_129-->• 클라우드 및 보호 상태:</strong> <span id="c-detail-cloud">-</span></div>
+              <div style="grid-column: span 2; background: var(--card-bg); padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border);"><strong><!--ui:html_130-->• 권장 조치 가이드:</strong> <span id="c-detail-action-guide" style="color: var(--primary); font-weight: 600;">-</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtab 2: TOP 20 Large Files & Folders -->
+        <div id="c-subtab-top20" class="table-wrapper" style="display: none;">
+          <div style="font-size: 12px; color: var(--text-muted); padding: 8px 12px; background: var(--surface-inset); border-bottom: 1px solid var(--border); line-height: 1.5;">
+            💡 <strong><!--ui:html_131-->안내:</strong><!--ui:html_132--> 이 화면은 디스크 점유율이 가장 높은 상위 20개 파일 및 폴더를 집중 분석합니다. 대용량 점유 파일 전체 목록은 <strong><!--ui:html_133-->[📋 정리 대상 목록]</strong><!--ui:html_134--> 탭에서 상단 <strong><!--ui:html_135-->'🔵 대용량 점유'</strong><!--ui:html_136--> 카드를 클릭하거나 분류 필터를 <strong><!--ui:html_137-->'대용량 점유 / 추가 분석 대상'</strong><!--ui:html_138-->으로 선택하여 확인하실 수 있습니다.
+          </div>
+          <div class="table-header-bar">
+            <span class="table-header-title"><!--ui:html_139-->TOP 20 대용량 파일 &<!--ui:html_140--> 폴더 분석</span>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface-hover);">
+                <button id="top20-btn-files" class="top20-mode-btn" style="padding: 4px 12px; font-size: 12px; border: none; background: var(--primary); color: #fff; cursor: pointer; font-weight: 700;" onclick="switchTop20Mode('files')"><!--ui:html_141-->📄 파일 TOP 20</button>
+                <button id="top20-btn-folders" class="top20-mode-btn" style="padding: 4px 12px; font-size: 12px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-weight: 600;" onclick="switchTop20Mode('folders')"><!--ui:html_142-->📁 폴더 TOP 20</button>
+              </div>
+              <button class="btn btn-outline btn-sm" id="btn-top20-refresh" onclick="loadTop20Analysis(true)"><!--ui:html_143-->🔄 분석 새로고침</button>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 60px;"><!--ui:html_144-->순위</th>
+                <th><!--ui:html_145-->경로</th>
+                <th style="width: 120px; text-align: right;"><!--ui:html_146-->크기 (점유율)</th>
+                <th style="width: 130px;" id="c-top20-th-extra"><!--ui:html_147-->구분</th>
+              </tr>
+            </thead>
+            <tbody id="c-top20-tbody">
+              <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_148-->[분석 새로고침]을 누르면 점유율이 높은 상위 파일 및 폴더가 표시됩니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Subtab 3: Empty Folders -->
+        <div id="c-subtab-empty" class="table-wrapper" style="display: none;">
+          <div class="table-header-bar">
+            <div>
+              <span class="table-header-title"><!--ui:html_149-->빈 폴더 탐색 및 안전 삭제</span>
+              <span id="empty-summary-txt" style="font-size: 12px; color: var(--navy); font-weight: 600; margin-left: 8px;"></span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button class="btn btn-primary btn-sm" id="btn-scan-empty" onclick="scanEmptyFolders()"><!--ui:html_150-->🔍 빈 폴더 탐색</button>
+              <button class="btn btn-danger btn-sm" id="btn-del-empty" onclick="deleteEmptyFoldersAction()" disabled><!--ui:html_151-->🗑️ 빈 폴더 휴지통 이동</button>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 40px; text-align: center;"><input type="checkbox" id="empty-th-chk" onchange="onEmptyHeaderCheck(this)"></th>
+                <th><!--ui:html_152-->빈 폴더 경로</th>
+                <th style="width: 140px;"><!--ui:html_065-->상태</th>
+              </tr>
+            </thead>
+            <tbody id="c-empty-tbody">
+              <tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_153-->[빈 폴더 탐색]을 누르면 불필요한 빈 디렉터리를 찾습니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Subtab 4: Zero-Byte Files -->
+        <div id="c-subtab-zero" class="table-wrapper" style="display: none;">
+          <div class="table-header-bar" style="flex-wrap: wrap; gap: 8px;">
+            <span class="table-header-title"><!--ui:html_154-->0바이트 파일 안전 정리 및 용도 분석</span>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <button class="btn btn-primary btn-sm" id="btn-scan-zero" onclick="scanZeroByteFiles()"><!--ui:html_155-->🔍 0바이트 파일 탐색</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleSelectAllZero(true)"><!--ui:html_156-->전체 선택</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleSelectAllZero(false)"><!--ui:html_157-->선택 해제</button>
+              <button class="btn btn-outline btn-sm" onclick="simulateZeroCleanup()"><!--ui:html_158-->🔍 정리 시뮬레이션</button>
+              <button class="btn btn-danger btn-sm" id="btn-zero-recycle" onclick="recycleSelectedZero()" disabled><!--ui:html_159-->🗑️ 선택 항목(0개) 휴지통 이동</button>
+              <span style="font-size: 11px; color: var(--text-muted);" id="zero-summary-txt"><!--ui:html_160-->(0개 발견)</span>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 40px; text-align: center;"><input type="checkbox" id="th-zero-master" onchange="onZeroMasterCheckChange(this)"></th>
+                <th><!--ui:html_117-->파일명 및 경로</th>
+                <th style="width: 220px;"><!--ui:html_161-->용도 분석 힌트</th>
+                <th style="width: 140px; text-align: center;"><!--ui:html_162-->정리 상태 및 정책</th>
+              </tr>
+            </thead>
+            <tbody id="c-zero-tbody">
+              <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_163-->[0바이트 파일 탐색]을 누르세요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrapper" id="c-subtab-search" style="display: none;">
+          <form id="file-search-form" onsubmit="event.preventDefault(); startFileSearch()">
+            <fieldset class="help-section-card" id="file-search-fields">
+              <legend><!--ui:html_164-->파일 검색 조건</legend>
+              <div class="control-bar" style="flex-wrap: wrap;">
+                <input data-ui-aria-label="html_165" data-ui-placeholder="html_165" class="input-text" id="file-search-root" name="root" aria-label="검색할 폴더 또는 드라이브" placeholder="검색할 폴더 또는 드라이브" required>
+                <button class="btn btn-outline" type="button" onclick="browseFolder('file-search-root')"><!--ui:html_054-->찾아보기…</button>
+                <label><input type="checkbox" name="recursive"><!--ui:html_166--> 하위 폴더 포함</label>
+              </div>
+              <div class="control-bar" style="flex-wrap: wrap;">
+                <input data-ui-aria-label="html_167" data-ui-placeholder="html_168" class="input-text" name="name" aria-label="검색할 파일명" placeholder="파일명 (확장자 포함)">
+                <select data-ui-aria-label="html_169" class="select-box" name="name_mode" aria-label="파일명 일치 방식">
+                  <option value="partial"><!--ui:html_170-->부분 일치</option>
+                  <option value="exact"><!--ui:html_171-->전체 일치</option>
+                </select>
+                <input data-ui-aria-label="html_079" data-ui-placeholder="html_172" class="input-text" name="extensions" aria-label="확장자" placeholder="예: pdf, jpg">
+              </div>
+              <div class="control-bar" style="flex-wrap: wrap;">
+                <label><!--ui:html_173-->최소 용량 (B) <input class="input-text" name="size_min" inputmode="numeric" size="8"></label>
+                <label><!--ui:html_174-->최대 용량 (B) <input class="input-text" name="size_max" inputmode="numeric" size="8"></label>
+              </div>
+              <div class="control-bar" style="flex-wrap: wrap;">
+                <label><!--ui:html_175-->생성일 시작 <input class="input-text" type="date" name="created_from"></label>
+                <label><!--ui:html_176-->생성일 종료 <input class="input-text" type="date" name="created_through"></label>
+                <label><!--ui:html_177-->수정일 시작 <input class="input-text" type="date" name="modified_from"></label>
+                <label><!--ui:html_178-->수정일 종료 <input class="input-text" type="date" name="modified_through"></label>
+              </div>
+            </fieldset>
+            <div class="control-bar">
+              <button type="submit" class="btn btn-primary" id="file-search-start" data-ui-text="search_start">검색 시작</button>
+              <button type="button" class="btn btn-outline" id="file-search-cancel" data-ui-text="search_cancel" onclick="cancelFileSearch()" disabled>검색 취소</button>
+            </div>
+          </form>
+          <p id="file-search-status" role="status"></p>
+          <ul id="file-search-errors" hidden></ul>
+          <div class="control-bar">
+            <button type="button" class="btn btn-outline btn-sm" id="file-search-prev" disabled><!--ui:html_058-->이전 페이지</button>
+            <button type="button" class="btn btn-outline btn-sm" id="file-search-next" disabled><!--ui:html_059-->다음 페이지</button>
+            <span id="file-search-page"></span>
+          </div>
+          <div style="overflow-x: auto;">
+            <table data-ui-aria-label="html_181" class="data-table" aria-label="통합 파일 검색 결과">
+              <thead><tr><th><!--ui:html_182-->파일명</th><th><!--ui:html_145-->경로</th><th><!--ui:html_118-->크기</th><th><!--ui:html_183-->생성일</th><th><!--ui:html_184-->수정일</th><th><!--ui:html_185-->열기 및 위치</th></tr></thead>
+              <tbody id="file-search-rows"></tbody>
+            </table>
+          </div>
+          <p id="file-search-action-status" role="status"></p>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 3: 스마트 파일 정리                                -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-downloads">
+        <details class="help-section-card" id="download-rules" ontoggle="if (this.open) refreshDownloadRules()">
+          <summary><!--ui:html_186-->사용자 분류 규칙</summary>
+          <p><!--ui:html_187-->등록한 확장자는 지정한 목적지로 우선 분류됩니다.</p>
+          <form id="download-rule-form" onsubmit="event.preventDefault(); saveDownloadRule()">
+            <div class="control-bar" style="flex-wrap: wrap;">
+              <input data-ui-placeholder="html_188" data-ui-aria-label="html_189" type="text" class="input-text" id="download-rule-ext" placeholder="예: xlsx, .pdf, hwp" aria-label="쉼표로 구분한 확장자" required>
+              <input data-ui-placeholder="html_190" data-ui-aria-label="html_190" type="text" class="input-text" id="download-rule-destination" placeholder="목적지 전체 경로" aria-label="목적지 전체 경로" required>
+              <button type="button" class="btn btn-outline" onclick="browseFolder('download-rule-destination')"><!--ui:html_054-->찾아보기…</button>
+              <button type="submit" class="btn btn-primary" id="download-rule-save"><!--ui:html_055-->등록</button>
+              <button type="button" class="btn btn-outline" id="download-rule-cancel" onclick="editDownloadRule()" hidden><!--ui:html_191-->수정 취소</button>
+            </div>
+          </form>
+          <p id="download-rules-status" role="status"></p>
+          <ul id="download-rules-list"></ul>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetDownloadRules()"><!--ui:html_192-->기본값 복원</button>
+        </details>
+        <div class="control-bar" style="flex-wrap: wrap;">
+          <input data-ui-placeholder="html_193" data-ui-aria-label="html_194" type="text" class="input-text" id="dl-folder-input" placeholder="정리할 폴더 경로" aria-label="정리할 폴더" oninput="onDownloadsScopeChanged()">
+          <button class="btn btn-outline" id="btn-dl-folder" onclick="browseFolder('dl-folder-input')"><!--ui:html_054-->찾아보기…</button>
+          <label><input type="checkbox" id="dl-include-subfolders" onchange="onDownloadsScopeChanged()"><!--ui:html_166--> 하위 폴더 포함</label>
+          <select data-ui-aria-label="html_195" class="select-box" id="dl-classification" aria-label="파일 분류 방식" onchange="onDownloadsScopeChanged()">
+            <option value="basic"><!--ui:html_196-->기본 7개 분류</option>
+            <option value="detail"><!--ui:html_197-->문서 세부 분류 포함</option>
+            <option value="collect"><!--ui:html_198-->여러 폴더 파일 모으기</option>
+            <optgroup label="사진 날짜별 정리">
+              <option value="year"><!--ui:html_199-->사진 날짜 · 연도</option>
+              <option value="month"><!--ui:html_200-->사진 날짜 · 연월</option>
+              <option value="day"><!--ui:html_201-->사진 날짜 · 연월일</option>
+            </optgroup>
+          </select>
+          <label id="dl-photo-mtime-option" hidden><input type="checkbox" id="dl-photo-mtime" onchange="onDownloadsScopeChanged()"><!--ui:html_202--> 촬영일 미확인 시 파일 수정일(Windows 현지 날짜) 사용</label>
+          <button class="btn btn-primary" id="btn-dl-scan" onclick="scanDownloadsAction()"><!--ui:html_203-->📥 폴더 분석</button>
+          <button class="btn btn-outline btn-sm" onclick="selectDownloadsAll()"><!--ui:html_156-->전체 선택</button>
+          <button class="btn btn-outline btn-sm" onclick="clearDownloadsSelection()"><!--ui:html_157-->선택 해제</button>
+          <button data-ui-title="html_204" class="btn btn-success" id="btn-dl-plan" onclick="openDownloadsPlanModal()" disabled title="목록에서 이동할 파일을 먼저 선택하세요."><!--ui:html_205-->📋 이동 계획 미리보기 (0개 선택됨)</button>
+        </div>
+        <fieldset id="dl-collect-options" class="help-section-card" hidden>
+          <legend><!--ui:html_198-->여러 폴더 파일 모으기</legend>
+          <div class="control-bar" style="flex-wrap: wrap;">
+            <label for="dl-collect-sources"><!--ui:html_206-->추가 원본 폴더</label>
+            <textarea class="input-text" id="dl-collect-sources" rows="2" placeholder="한 줄에 폴더 하나" oninput="onDownloadsScopeChanged()"></textarea>
+            <button type="button" class="btn btn-outline" onclick="addCollectionFolder()"><!--ui:html_207-->원본 폴더 추가…</button>
+          </div>
+          <div class="control-bar" style="flex-wrap: wrap;">
+            <input data-ui-aria-label="html_208" data-ui-placeholder="html_209" class="input-text" id="dl-collect-destination" aria-label="모으기 목적지" placeholder="목적지 폴더 경로" oninput="onDownloadsScopeChanged()">
+            <button type="button" class="btn btn-outline" onclick="browseFolder('dl-collect-destination')"><!--ui:html_210-->목적지 선택…</button>
+            <input data-ui-aria-label="html_211" data-ui-placeholder="html_212" class="input-text" id="dl-collect-extensions" aria-label="모을 파일 확장자" placeholder="예: jpg, pdf" oninput="onDownloadsScopeChanged()">
+            <select data-ui-aria-label="html_213" class="select-box" id="dl-collect-operation" aria-label="파일 모으기 방식" onchange="onDownloadsScopeChanged()">
+              <option value="COPY"><!--ui:html_214-->복사</option>
+              <option value="MOVE"><!--ui:html_215-->이동</option>
+            </select>
+            <label><input type="checkbox" id="dl-collect-relative" onchange="onDownloadsScopeChanged()"><!--ui:html_216--> 상대 폴더 구조 유지</label>
+          </div>
+        </fieldset>
+        <div id="dl-select-hint" style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px; padding: 6px 12px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm);">
+          💡 <strong><!--ui:html_131-->안내:</strong><!--ui:html_217--> 아래 목록에서 이동할 파일을 체크하세요. <span style="color: var(--danger);"><!--ui:html_218-->파일이 선택되지 않으면 이동 계획 미리보기 버튼이 비활성화됩니다.</span>
+        </div>
+
+        <!-- Cloud Warning Banner for Downloads -->
+        <div id="dl-cloud-warn-banner" class="alert alert-danger" style="display: none; margin-bottom: 12px;">
+          🛡️ <strong><!--ui:html_219-->OneDrive / 클라우드 동기화 보호 활성:</strong><!--ui:html_220--> 선택한 폴더가 클라우드 동기화 경로에 있어 안전을 위해 정리가 차단됩니다.
+        </div>
+
+        <!-- Category Overview Cards -->
+        <div class="cards-grid-4" id="dl-category-cards" style="display: none;">
+          <div data-ui-title="html_221" class="metric-card" id="dl-card-doc" onclick="onDownloadsCardClick('문서')" style="cursor: pointer;" title="클릭 시 문서 파일만 필터링">
+            <div class="metric-label"><!--ui:html_222-->📄 문서 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" id="dl-stat-doc"><!--ui:html_223-->0개</div>
+            <div class="metric-sub" id="dl-sz-doc">0 B</div>
+          </div>
+          <div data-ui-title="html_224" class="metric-card" id="dl-card-img" onclick="onDownloadsCardClick('이미지')" style="cursor: pointer;" title="클릭 시 이미지 파일만 필터링">
+            <div class="metric-label"><!--ui:html_225-->🖼️ 이미지 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" id="dl-stat-img"><!--ui:html_223-->0개</div>
+            <div class="metric-sub" id="dl-sz-img">0 B</div>
+          </div>
+          <div data-ui-title="html_226" class="metric-card" id="dl-card-zip" onclick="onDownloadsCardClick('압축파일')" style="cursor: pointer;" title="클릭 시 압축파일만 필터링">
+            <div class="metric-label"><!--ui:html_227-->📦 압축파일 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" id="dl-stat-zip"><!--ui:html_223-->0개</div>
+            <div class="metric-sub" id="dl-sz-zip">0 B</div>
+          </div>
+          <div data-ui-title="html_228" class="metric-card" id="dl-card-exe" onclick="onDownloadsCardClick('설치·실행파일')" style="cursor: pointer;" title="클릭 시 설치·실행파일만 필터링">
+            <div class="metric-label"><!--ui:html_229-->⚙️ 설치·실행 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
+            <div class="metric-value" id="dl-stat-exe"><!--ui:html_223-->0개</div>
+            <div class="metric-sub" id="dl-sz-exe">0 B</div>
+          </div>
+        </div>
+
+        <!-- Extra Categories Info Bar (미디어, 개발·데이터, 기타) -->
+        <div id="dl-extra-cat-bar" style="display: none; font-size: 12px; margin-top: 8px; margin-bottom: 12px; padding: 8px 12px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); align-items: center; flex-wrap: wrap; gap: 12px;">
+          <span style="font-weight: 700; color: var(--navy);"><!--ui:html_230-->📌 추가 분류:</span>
+          <span data-ui-title="html_231" id="dl-chip-media" style="cursor: pointer; padding: 2px 8px; background: #fff; border: 1px solid var(--border); border-radius: 4px;" onclick="onDownloadsCardClick('미디어(영상·음성)')" title="클릭 시 미디어 파일만 필터링"><!--ui:html_232-->🎵 미디어: 0개</span>
+          <span data-ui-title="html_233" id="dl-chip-dev" style="cursor: pointer; padding: 2px 8px; background: #fff; border: 1px solid var(--border); border-radius: 4px;" onclick="onDownloadsCardClick('개발·데이터')" title="클릭 시 개발·데이터 파일만 필터링"><!--ui:html_234-->💻 개발·데이터: 0개</span>
+          <span data-ui-title="html_235" id="dl-chip-etc" style="cursor: pointer; padding: 2px 8px; background: #fff; border: 1px solid var(--border); border-radius: 4px;" onclick="onDownloadsCardClick('기타')" title="클릭 시 기타 파일만 필터링"><!--ui:html_236-->📁 기타: 0개</span>
+          <span style="color: var(--text-muted); margin-left: auto; font-size: 11px;"><!--ui:html_237-->※ 카드 클릭 시 해당 분류만 표시되며, 다시 클릭하면 전체 목록으로 복귀합니다.</span>
+        </div>
+
+        <div class="table-wrapper">
+          <div class="table-header-bar">
+            <div class="table-header-title">
+              <span><!--ui:html_238-->정리할 파일 목록</span>
+              <span style="font-size: 11px; color: var(--text-muted);" id="dl-summary-badge"><!--ui:html_239-->(0개 파일)</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <select class="select-box" id="dl-filter-cat" onchange="renderDownloadsTable()">
+                <option value="ALL"><!--ui:html_240-->모든 카테고리</option>
+                <option value="사용자 지정"><!--ui:html_241-->사용자 지정</option>
+                <option value="문서"><!--ui:html_242-->문서</option>
+                <optgroup label="문서 세부 유형" id="dl-detail-filters" disabled hidden>
+                  <option value="엑셀"><!--ui:html_243-->엑셀</option>
+                  <option value="PDF">PDF</option>
+                  <option value="한글"><!--ui:html_244-->한글</option>
+                  <option value="워드"><!--ui:html_245-->워드</option>
+                  <option value="PPT">PPT</option>
+                  <option value="텍스트"><!--ui:html_246-->텍스트</option>
+                </optgroup>
+                <option value="이미지"><!--ui:html_247-->이미지</option>
+                <option value="압축파일"><!--ui:html_248-->압축파일</option>
+                <option value="설치·실행파일"><!--ui:html_249-->설치·실행파일</option>
+                <option value="미디어(영상·음성)"><!--ui:html_250-->미디어(영상·음성)</option>
+                <option value="개발·데이터"><!--ui:html_251-->개발·데이터</option>
+                <option value="기타"><!--ui:html_252-->기타</option>
+              </select>
+              <select class="select-box" id="dl-sort-opt" onchange="renderDownloadsTable()">
+                <option value="name"><!--ui:html_253-->이름순</option>
+                <option value="size_desc"><!--ui:html_254-->큰 파일순</option>
+                <option value="time_desc"><!--ui:html_255-->최신순</option>
+                <option value="time_asc"><!--ui:html_256-->오래된순</option>
+              </select>
+            </div>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 40px; text-align: center;"><input type="checkbox" id="dl-th-chk" onchange="onDownloadsHeaderCheck(this)"></th>
+                <th style="width: 120px;"><!--ui:html_257-->유형</th>
+                <th><!--ui:html_258-->파일명 (클릭 시 실행/열기)</th>
+                <th style="width: 90px; text-align: right;"><!--ui:html_118-->크기</th>
+                <th style="width: 140px; text-align: center;"><!--ui:html_259-->수정일시</th>
+                <th style="width: 100px; text-align: center;"><!--ui:html_260-->위치 확인</th>
+              </tr>
+            </thead>
+            <tbody id="dl-tbody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_261-->[폴더 분석]을 누르면 분류 결과가 표시됩니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 4: 중복 파일 탐색                                    -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-duplicates">
+        <fieldset class="control-bar scan-controls">
+          <legend><!--ui:html_262-->탐색 설정</legend>
+          <label for="dup-folder-input"><!--ui:html_263-->탐색 대상 폴더</label>
+          <input data-ui-placeholder="html_264" type="text" class="input-text" id="dup-folder-input" placeholder="중복 검사 대상 폴더..." oninput="onDupFolderChanged()">
+          <button class="btn btn-outline" onclick="browseFolder('dup-folder-input')"><!--ui:html_054-->찾아보기…</button>
+          <select data-ui-aria-label="html_265" class="select-box" id="dup-mode-select" aria-label="탐색 파일 유형">
+            <option value="all"><!--ui:html_266-->모든 파일</option>
+            <option value="photo"><!--ui:html_267-->사진 파일만</option>
+            <option value="video"><!--ui:html_268-->동영상 파일만</option>
+          </select>
+          <button class="btn btn-primary" id="btn-dup-scan" onclick="scanDuplicatesAction()"><!--ui:html_269-->⌕ 중복 파일 탐색</button>
+          <button class="btn btn-danger" id="btn-dup-cancel" onclick="cancelDuplicatesAction()" disabled><!--ui:html_270-->취소</button>
+        </fieldset>
+
+        <div class="cards-grid-4 duplicate-metrics">
+          <div class="metric-card">
+            <span class="nav-icon icon-duplicates" aria-hidden="true"></span>
+            <div><div class="metric-label"><!--ui:html_271-->중복 그룹</div><div class="metric-value" id="dup-metric-groups">—</div></div>
+          </div>
+          <div class="metric-card">
+            <span class="nav-icon" aria-hidden="true">✓</span>
+            <div><div class="metric-label"><!--ui:html_272-->정리 가능 사본</div><div class="metric-value" id="dup-metric-copies">—</div></div>
+          </div>
+          <div class="metric-card">
+            <span class="nav-icon" aria-hidden="true">&#x25A4;</span>
+            <div><div class="metric-label"><!--ui:html_273-->정리 예상 용량</div><div class="metric-value" id="dup-metric-size">—</div></div>
+          </div>
+        </div>
+
+        <!-- Duplicates Realtime Progress Card -->
+        <div class="progress-card" id="dup-progress-box" style="display: none;">
+          <div class="progress-info">
+            <span id="dup-stage-lbl"><!--ui:html_274-->파일 목록 및 크기 분석 준비 중...</span>
+            <span id="dup-stats-lbl"><!--ui:html_275-->처리: 0개</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar" id="dup-progress-bar"></div>
+          </div>
+          <div class="progress-detail" id="dup-path-lbl"><!--ui:html_276-->검사 진행 중입니다. 잠시만 기다려주세요...</div>
+        </div>
+
+        <div id="dup-cloud-notice" class="alert alert-info" style="display: none; margin-bottom: 12px;"></div>
+
+        <div class="table-wrapper">
+          <div class="table-header-bar">
+            <div class="table-header-title">
+              <span><!--ui:html_277-->중복 파일 결과</span>
+              <span id="dup-summary-txt"></span>
+            </div>
+            <div class="table-actions">
+              <button data-ui-title="html_278" class="btn btn-outline btn-sm" id="btn-dup-auto" onclick="selectOnlyDuplicateCopies()" disabled title="추천 원본 및 클라우드 보호 대상을 제외한 로컬 사본만 자동 선택"><!--ui:html_279-->사본만 자동 선택</button>
+              <button data-ui-title="html_280" class="btn btn-outline btn-sm" id="btn-dup-clear" onclick="clearDupSelection()" disabled title="모든 선택을 해제합니다."><!--ui:html_157-->선택 해제</button>
+              <button class="btn btn-outline btn-sm" id="btn-dry-run-dup" onclick="simulateDuplicatesDryRun()" disabled><!--ui:html_158-->🔍 정리 시뮬레이션</button>
+              <button class="btn btn-danger btn-sm" id="btn-del-dup" onclick="deleteSelectedDuplicates()" disabled><!--ui:html_281-->🗑️ 선택 사본 휴지통 이동</button>
+            </div>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="selection-column"><!--ui:html_282-->선택</th>
+                <th style="width: 100px;"><!--ui:html_283-->그룹</th>
+                <th><!--ui:html_117-->파일명 및 경로</th>
+                <th style="width: 85px; text-align: right;"><!--ui:html_118-->크기</th>
+                <th style="width: 180px;"><!--ui:html_284-->보존 권장 판정</th>
+              </tr>
+            </thead>
+            <tbody id="dup-tbody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_285-->폴더를 선택하고 [중복 파일 탐색]을 누르세요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 5: 사진 미디어 관리                                   -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-photos">
+        <div class="control-bar" style="flex-wrap: wrap;">
+          <input data-ui-placeholder="html_286" type="text" class="input-text" id="photo-folder-input" placeholder="사진 폴더..." style="min-width: 260px;">
+          <button class="btn btn-outline" onclick="browseFolder('photo-folder-input')"><!--ui:html_054-->찾아보기…</button>
+          <div style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">
+            <label for="photo-threshold-select" style="font-size: 12px; font-weight: 600; white-space: nowrap;"><!--ui:html_287-->유사도 기준:</label>
+            <select class="select-box" id="photo-threshold-select">
+              <option value="3"><!--ui:html_288-->매우 유사 (해밍거리 3 이하 · 미세 차이만 감지)</option>
+              <option value="5" selected><!--ui:html_289-->유사 사진 (해밍거리 5 이하 · 권장 기준)</option>
+              <option value="8"><!--ui:html_290-->비슷한 구도 (해밍거리 8 이하 · 완화 기준)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btn-photo-scan" onclick="scanSimilarPhotosAction()"><!--ui:html_291-->🖼️ 유사 사진 탐색</button>
+          <button class="btn btn-danger" id="btn-photo-cancel" onclick="cancelSimilarPhotosAction()" style="display: none;" disabled><!--ui:html_069-->⏹️ 취소</button>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px; padding: 8px 12px; background: var(--primary-light); border-left: 3px solid var(--primary); border-radius: 4px; line-height: 1.6;">
+          <div>💡 <strong><!--ui:html_292-->유사 사진 vs SHA-256 완전 중복 비교 안내:</strong></div>
+          <div><!--ui:html_293-->• 유사 동영상 탐색은 지원하지 않습니다. 동영상은 용량 통계·다운로드 분류·완전 중복 파일 탐색에서 확인할 수 있습니다.</div>
+          <div>• <strong><!--ui:html_294-->완전 중복 파일 탐색:</strong><!--ui:html_295--> 파일 내용(SHA-256 해시)이 100% 동일한 완전 일치 사본을 탐색합니다.</div>
+          <div>• <strong><!--ui:html_296-->시각적 유사 사진 탐색 (dHash):</strong><!--ui:html_297--> 픽셀 단위 단순 일치율이 아닌 사진의 명암 패턴 차이(해밍거리)를 비교합니다. 크기·압축률·색감이 달라도 구도가 같은 사진을 찾아내며, 차이값이 작을수록 더욱 일치합니다. (회전·대폭 크롭 제외, 삭제 전 대조 권장)</div>
+        </div>
+
+        <!-- Similar Photos Realtime Progress Card -->
+        <div class="progress-card" id="photo-progress-box" style="display: none;">
+          <div class="progress-info">
+            <span id="photo-stage-lbl"><!--ui:html_298-->사진 파일 탐색 준비 중...</span>
+            <span id="photo-stats-lbl"><!--ui:html_299-->처리: 0장</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar" id="photo-progress-bar"></div>
+          </div>
+          <div class="progress-detail" id="photo-path-lbl"><!--ui:html_300-->지각 해시(dHash) 분석을 준비하고 있습니다...</div>
+        </div>
+
+        <div class="table-wrapper">
+          <div class="table-header-bar">
+            <span class="table-header-title"><!--ui:html_301-->유사 사진 그룹 목록 (Pillow dHash)</span>
+            <span style="font-size: 11px; color: var(--text-muted);" id="photo-summary-txt"><!--ui:html_302-->(0개 그룹)</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 100px;"><!--ui:html_303-->유사 그룹</th>
+                <th><!--ui:html_182-->파일명</th>
+                <th style="width: 110px; text-align: center;"><!--ui:html_304-->해상도</th>
+                <th style="width: 85px; text-align: right;"><!--ui:html_118-->크기</th>
+                <th style="width: 200px;"><!--ui:html_305-->화질 분석 및 추천</th>
+                <th style="width: 80px; text-align: center;"><!--ui:html_306-->대조</th>
+              </tr>
+            </thead>
+            <tbody id="photo-tbody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_307-->사진 폴더를 선택하고 [유사 사진 탐색]을 누르세요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 6: 파일 편의 도구                                    -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-tools">
+        <div class="segment-bar">
+          <button class="segment-item active" onclick="switchToolsSubtab('renamer', this)"><!--ui:html_308-->🏷️ 파일명 일괄 변경</button>
+          <button class="segment-item" onclick="switchToolsSubtab('converter', this)"><!--ui:html_309-->🎨 이미지 크기·형식 변환</button>
+          <button class="segment-item" onclick="switchToolsSubtab('exif', this)"><!--ui:html_310-->📷 사진 EXIF 메타데이터</button>
+        </div>
+
+        <!-- Tool 1: Batch Renamer -->
+        <div id="tool-subtab-renamer">
+          <div class="control-bar">
+            <input data-ui-placeholder="html_311" type="text" class="input-text" id="rename-dir-input" placeholder="파일명 변경 대상 폴더...">
+            <button class="btn btn-outline" onclick="browseFolder('rename-dir-input')"><!--ui:html_054-->찾아보기…</button>
+            <button class="btn btn-primary" onclick="loadRenameFilesAction()"><!--ui:html_312-->파일 불러오기</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><!--ui:html_313-->변경 규칙 설정 (Windows 예약어·금지문자 자동 정제)</div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label style="font-size: 12px; font-weight: 600;"><!--ui:html_314-->찾을 문자열:</label>
+                <input data-ui-placeholder="html_315" type="text" class="input-text" id="rename-find" placeholder="예: IMG_2026">
+              </div>
+              <div>
+                <label style="font-size: 12px; font-weight: 600;"><!--ui:html_316-->바꿀 문자열:</label>
+                <input data-ui-placeholder="html_317" type="text" class="input-text" id="rename-replace" placeholder="예: 제주도여행">
+              </div>
+              <div>
+                <label style="font-size: 12px; font-weight: 600;"><!--ui:html_318-->접두사 (맨 앞 추가):</label>
+                <input data-ui-placeholder="html_319" type="text" class="input-text" id="rename-prefix" placeholder="예: [완료]_">
+              </div>
+              <div>
+                <label style="font-size: 12px; font-weight: 600;"><!--ui:html_320-->접미사 (맨 뒤 추가):</label>
+                <input data-ui-placeholder="html_321" type="text" class="input-text" id="rename-suffix" placeholder="예: _v1">
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <label style="font-size: 12px; cursor: pointer;">
+                <input type="checkbox" id="rename-num-chk"><!--ui:html_322--> 일련번호 자동 부여 (_01, _02, _03...)
+              </label>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-outline btn-sm" onclick="previewRenameAction()"><!--ui:html_323-->🔄 미리보기 갱신</button>
+                <button class="btn btn-success btn-sm" id="btn-rename-exec" onclick="executeRenameAction()" disabled><!--ui:html_324-->💾 변경 실행</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><!--ui:html_325-->현재 파일명</th>
+                  <th><!--ui:html_326-->변경 후 파일명 (미리보기)</th>
+                  <th style="width: 160px;"><!--ui:html_327-->상태 및 충돌 검사</th>
+                </tr>
+              </thead>
+              <tbody id="rename-tbody">
+                <tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_328-->폴더를 선택하고 파일을 불러오세요.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tool 2: Image Converter -->
+        <div id="tool-subtab-converter" style="display: none;">
+          <div class="segment-bar" style="margin-bottom: 14px;">
+            <button class="segment-item active" id="btn-conv-mode-batch" onclick="switchConvMode('batch')"><!--ui:html_329-->📁 폴더 일괄 변환</button>
+            <button class="segment-item" id="btn-conv-mode-single" onclick="switchConvMode('single')"><!--ui:html_330-->🖼️ 단일 이미지 변환</button>
+          </div>
+
+          <!-- Mode A: Batch Folder Convert -->
+          <div id="conv-mode-batch-panel">
+            <div class="control-bar">
+              <input data-ui-placeholder="html_331" type="text" class="input-text" id="conv-dir-input" placeholder="이미지 폴더 선택...">
+              <button class="btn btn-outline" onclick="browseFolder('conv-dir-input')"><!--ui:html_054-->찾아보기…</button>
+            </div>
+            <div class="card">
+              <div class="card-title"><!--ui:html_332-->일괄 변환 설정 (원본 파일 100% 보존 · converted_output 서브폴더 생성)</div>
+              <div style="display: flex; gap: 14px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;">
+                <div>
+                  <label style="font-size: 12px; font-weight: 600;"><!--ui:html_333-->변환 포맷:</label>
+                  <select class="select-box" id="conv-fmt">
+                    <option value="WEBP"><!--ui:html_334-->WebP (차세대 초고압축 웹 포맷)</option>
+                    <option value="JPEG"><!--ui:html_335-->JPEG (표준 사진 포맷)</option>
+                    <option value="PNG"><!--ui:html_336-->PNG (무손실 투명도 지원)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size: 12px; font-weight: 600;"><!--ui:html_337-->크기 조절 모드:</label>
+                  <select class="select-box" id="conv-resize-mode">
+                    <option value="none"><!--ui:html_338-->원본 해상도 유지</option>
+                    <option value="percent"><!--ui:html_339-->비율 축소 (%)</option>
+                    <option value="max_dimension"><!--ui:html_340-->최대 가로/세로 길이 고정 (px)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size: 12px; font-weight: 600;"><!--ui:html_341-->수치 설정:</label>
+                  <input type="number" class="input-text" id="conv-scale-val" value="50" style="width: 90px;">
+                </div>
+                <button class="btn btn-primary" style="margin-top: 18px;" onclick="executeConvertAction()"><!--ui:html_342-->🎨 일괄 변환 시작</button>
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted);" id="conv-result-lbl"></div>
+            </div>
+          </div>
+
+          <!-- Mode B: Single Image Convert -->
+          <div id="conv-mode-single-panel" style="display: none;">
+            <div class="control-bar">
+              <input data-ui-placeholder="html_343" type="text" class="input-text" id="single-conv-file-input" placeholder="변환할 이미지 파일 선택 (*.jpg, *.png, *.webp, *.bmp)..." onchange="onSingleImageSelected()">
+              <button class="btn btn-outline" onclick="browseSingleConvImage()"><!--ui:html_344-->파일 선택…</button>
+            </div>
+
+            <!-- Single Image Metadata Badge -->
+            <div class="card" id="single-conv-meta-card" style="margin-bottom: 12px; display: none;">
+              <div class="card-title"><!--ui:html_345-->원본 이미지 정보</div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 13px;">
+                <div><strong><!--ui:html_346-->• 원본 해상도:</strong> <span id="single-meta-res" style="color: var(--primary); font-weight: 600;">-</span></div>
+                <div><strong><!--ui:html_347-->• 원본 크기:</strong> <span id="single-meta-size">-</span></div>
+                <div><strong><!--ui:html_348-->• 현재 포맷:</strong> <span id="single-meta-fmt" class="badge badge-safe">-</span></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><!--ui:html_349-->단일 이미지 변환 옵션 (원본 파일 100% 보존 · 새 파일로 생성)</div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+                <div>
+                  <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;"><!--ui:html_350-->변환 대상 포맷:</label>
+                  <select class="select-box" id="single-conv-fmt" style="width: 100%;" onchange="onSingleOptionChanged()">
+                    <option value="WEBP" selected><!--ui:html_351-->WebP (웹 고효율 최적화)</option>
+                    <option value="JPEG"><!--ui:html_352-->JPEG (표준 사진)</option>
+                    <option value="PNG"><!--ui:html_353-->PNG (무손실 투명도)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;"><!--ui:html_354-->크기 조절(리사이즈) 방식:</label>
+                  <select class="select-box" id="single-conv-resize-mode" style="width: 100%;" onchange="onSingleResizeModeChange()">
+                    <option value="none" selected><!--ui:html_355-->원본 해상도 유지 (100%)</option>
+                    <option value="percent_80"><!--ui:html_356-->원본의 80% 축소</option>
+                    <option value="percent_50"><!--ui:html_357-->원본의 50% 축소 (절반)</option>
+                    <option value="percent_30"><!--ui:html_358-->원본의 30% 축소</option>
+                    <option value="width_aspect"><!--ui:html_359-->가로 너비 직접 지정 (비율 유지)</option>
+                    <option value="height_aspect"><!--ui:html_360-->세로 높이 직접 지정 (비율 유지)</option>
+                  </select>
+                </div>
+                <div id="single-conv-width-box" style="display: none;">
+                  <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;"><!--ui:html_361-->지정할 가로 너비 (px):</label>
+                  <input data-ui-placeholder="html_362" type="number" class="input-text" id="single-conv-width" placeholder="예: 800" style="width: 100%;" oninput="onSingleCustomDimensionInput()">
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;" id="single-width-aspect-hint"><!--ui:html_363-->원본 비율에 맞춰 세로 높이가 자동 계산됩니다.</div>
+                </div>
+                <div id="single-conv-height-box" style="display: none;">
+                  <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;"><!--ui:html_364-->지정할 세로 높이 (px):</label>
+                  <input data-ui-placeholder="html_362" type="number" class="input-text" id="single-conv-height" placeholder="예: 800" style="width: 100%;" oninput="onSingleCustomDimensionInput()">
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;" id="single-height-aspect-hint"><!--ui:html_365-->원본 비율에 맞춰 가로 너비가 자동 계산됩니다.</div>
+                </div>
+              </div>
+
+              <!-- Real-time Expected Resolution Preview Box -->
+              <div id="single-expected-res-box" style="display: none; margin-bottom: 14px; padding: 10px 14px; background: var(--safe-bg); border: 1px solid var(--safe-outline); border-radius: 6px; font-size: 12px;">
+                <span style="font-weight: 700; color: var(--safe);"><!--ui:html_366-->📐 예상 변환 해상도:</span>
+                <span id="single-expected-res" style="color: var(--primary); font-weight: 700; margin-left: 6px;">-</span>
+                <span id="single-expected-ratio" style="color: var(--text-muted); margin-left: 8px;"></span>
+              </div>
+
+              <div style="margin-bottom: 16px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px;">
+                  <span><!--ui:html_367-->압축 품질 설정:</span>
+                  <span id="single-quality-val" style="color: var(--primary);"><!--ui:html_368-->85% (권장 품질)</span>
+                </div>
+                <input type="range" id="single-conv-quality" min="1" max="100" value="85" style="width: 100%; cursor: pointer;" oninput="onSingleQualityChange(this.value)">
+              </div>
+
+              <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6; margin-bottom: 14px; padding: 8px 10px; background: var(--safe-bg); border-left: 3px solid var(--safe); border-radius: 4px;">
+                🛡️ <strong><!--ui:html_369-->안전 원칙:</strong><!--ui:html_370--> 원본 파일은 절대 수정되거나 덮어쓰지 않으며, 같은 폴더에 접미사(예: _converted)로 새 파일이 저장됩니다. 동일한 이름이 있으면 <code>_1</code>, <code>_2</code><!--ui:html_371-->가 자동으로 부여됩니다.
+              </div>
+
+              <button class="btn btn-primary" onclick="executeSingleConvertAction()"><!--ui:html_372-->🖼️ 단일 이미지 변환 시작</button>
+            </div>
+
+            <!-- Single Image Result Box -->
+            <div class="card" id="single-conv-result-box" style="display: none; border-left: 4px solid var(--safe);">
+              <div class="card-title"><!--ui:html_373-->✅ 변환 완료 결과</div>
+              <div id="single-conv-result-content" style="font-size: 13px; line-height: 1.8;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tool 3: EXIF Viewer -->
+        <div id="tool-subtab-exif" style="display: none;">
+          <div class="control-bar">
+            <input data-ui-placeholder="html_374" type="text" class="input-text" id="exif-file-input" placeholder="사진 파일 선택 (*.jpg, *.png, *.webp)...">
+            <button class="btn btn-outline" onclick="browseExifFile()"><!--ui:html_344-->파일 선택…</button>
+            <button class="btn btn-primary" onclick="readExifAction()"><!--ui:html_375-->🔄 정보 새로고침</button>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 220px;"><!--ui:html_376-->메타데이터 속성</th>
+                  <th><!--ui:html_377-->촬영 정보 및 속성값</th>
+                </tr>
+              </thead>
+              <tbody id="exif-tbody">
+                <tr><td colspan="2" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_378-->사진 파일을 선택하고 [정보 새로고침]을 누르세요.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 7: 백업·폴더 비교                                    -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-diff">
+        <div class="card">
+          <div class="card-title"><!--ui:html_379-->대조 대상 경로 설정</div>
+          <div style="display: flex; gap: 10px; margin-bottom: 8px;">
+            <input data-ui-placeholder="html_380" type="text" class="input-text" id="diff-src-input" placeholder="기준 폴더 (또는 ZIP 백업 파일)...">
+            <button class="btn btn-outline" onclick="browseFolder('diff-src-input')"><!--ui:html_381-->폴더 선택</button>
+            <button class="btn btn-outline" onclick="browseZipFile('diff-src-input')"><!--ui:html_382-->ZIP 파일 선택</button>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <input data-ui-placeholder="html_383" type="text" class="input-text" id="diff-tgt-input" placeholder="비교 대상 폴더...">
+            <button class="btn btn-outline" onclick="browseFolder('diff-tgt-input')"><!--ui:html_384-->대상 폴더 선택</button>
+            <button class="btn btn-primary" onclick="runDiffAction()"><!--ui:html_385-->대조 비교 시작</button>
+          </div>
+        </div>
+
+        <!-- Backup Diff Status Explanation Banner -->
+        <div style="font-size: 12px; line-height: 1.6; margin-bottom: 12px; padding: 10px 14px; background: var(--surface-inset); border-left: 4px solid var(--primary); border-radius: 4px; border: 1px solid var(--border); border-left-width: 4px;">
+          <div style="font-weight: 700; color: var(--navy); margin-bottom: 4px;"><!--ui:html_386-->📖 대조 비교 상태 구분 안내:</div>
+          <div>• <strong><!--ui:html_387-->🟢 일치:</strong><!--ui:html_388--> 두 폴더는 같은 상대 경로의 크기와 파일 앞·뒤 내용 표본을 대조합니다. ZIP 기준은 상대 경로와 크기를 대조합니다. 전체 본문 동일성은 미확인입니다.</div>
+          <div>• <strong><!--ui:html_389-->🟡 변경됨:</strong><!--ui:html_390--> 같은 상대 경로에서 크기나 내용 표본의 차이가 발견됐거나 파일 읽기에 실패했습니다. 상세 사유를 확인하세요.</div>
+          <div>• <strong><!--ui:html_391-->🔴 누락:</strong><!--ui:html_392--> 기준 폴더(또는 백업)에는 존재하나 비교 대상 폴더에서 삭제되었거나 누락된 파일입니다. (복원 검토 대상)</div>
+          <div>• <strong><!--ui:html_393-->🔵 신규:</strong><!--ui:html_394--> 비교 대상 폴더에 새롭게 추가되었거나 기준 백업본에는 없던 최신 파일입니다.</div>
+        </div>
+
+        <div class="table-wrapper">
+          <div class="table-header-bar">
+            <div class="table-header-title">
+              <span><!--ui:html_395-->대조 비교 분석 결과</span>
+              <span style="font-size: 11px; color: var(--text-muted);" id="diff-summary-lbl"></span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-outline btn-sm" onclick="exportDiffCsv()"><!--ui:html_396-->📊 CSV 내보내기</button>
+              <button class="btn btn-outline btn-sm" onclick="exportDiffJson()"><!--ui:html_397-->📄 JSON 내보내기</button>
+            </div>
+          </div>
+
+          <!-- Backup Diff Status Filter Bar -->
+          <div class="diff-filter-bar" id="diff-filter-bar" style="display: flex; gap: 6px; padding: 8px 16px; background: var(--card-bg); border-bottom: 1px solid var(--border); align-items: center; flex-wrap: wrap;">
+            <span style="font-size: 12px; font-weight: 600; color: var(--navy); margin-right: 4px;"><!--ui:html_398-->상태 필터:</span>
+            <button class="btn btn-xs btn-primary diff-flt-btn" id="diff-flt-btn-ALL" onclick="setDiffStatusFilter('ALL')"><!--ui:html_399-->전체 (<span id="diff-cnt-ALL">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-IDENTICAL" onclick="setDiffStatusFilter('IDENTICAL')"><!--ui:html_400-->🟢 일치 (<span id="diff-cnt-IDENTICAL">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-MODIFIED" onclick="setDiffStatusFilter('MODIFIED')"><!--ui:html_401-->🟡 변경 (<span id="diff-cnt-MODIFIED">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-MISSING" onclick="setDiffStatusFilter('MISSING')"><!--ui:html_402-->🔴 대상 누락 (<span id="diff-cnt-MISSING">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-NEW_IN_TARGET" onclick="setDiffStatusFilter('NEW_IN_TARGET')"><!--ui:html_403-->🔵 대상 신규 (<span id="diff-cnt-NEW_IN_TARGET">0</span>)</button>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 120px; text-align: center;"><!--ui:html_065-->상태</th>
+                <th><!--ui:html_404-->상대 경로</th>
+                <th style="width: 90px; text-align: right;"><!--ui:html_405-->기준 크기</th>
+                <th style="width: 90px; text-align: right;"><!--ui:html_406-->대상 크기</th>
+                <th style="width: 180px;"><!--ui:html_407-->상세 비교 내용</th>
+                <th style="width: 140px; text-align: center;"><!--ui:html_408-->파일 열기/위치</th>
+              </tr>
+            </thead>
+            <tbody id="diff-tbody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;"><!--ui:html_409-->두 경로를 지정하고 [대조 비교 시작]을 누르세요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 8: 사용설명서 & 프로그램 정보                         -->
+      <!-- ======================================================== -->
+      <section class="view-panel" id="view-about">
+        <div class="card">
+          <div class="controls">
+            <label for="ui-language" data-ui-text="language_label">표시 언어</label>
+            <select id="ui-language" class="select-box" aria-describedby="ui-language-scope ui-language-status" disabled>
+              <option value="ko" lang="ko">한국어</option>
+              <option value="en" lang="en">English</option>
+            </select>
+            <button type="button" id="ui-language-save" class="btn btn-outline" data-ui-text="language_save" disabled>언어 저장</button>
+          </div>
+          <p id="ui-language-scope" data-ui-text="language_scope">선택한 언어는 앱을 다시 시작하면 지원되는 화면에 적용됩니다.</p>
+          <p id="ui-language-status" role="status"></p>
+        </div>
+        <!-- 1. 핵심 안전 원칙 배너 -->
+        <div class="card" style="border-left: 4px solid var(--safe); background: linear-gradient(to right, var(--safe-bg), var(--card-bg));">
+          <div class="card-title" style="color: var(--safe); margin-bottom: 6px;"><!--ui:html_414-->🛡️ JY File Cleaner 3대 안전 설계 및 데이터 보호 원칙</div>
+          <div style="font-size: 13px; color: var(--text-muted); line-height: 1.7;">
+            <div><strong><!--ui:html_415-->1. Windows 휴지통(Recycle Bin)을 통한 복원 지원:</strong><!--ui:html_416--> 모든 삭제 작업은 파일을 영구 삭제하지 않고 Windows 휴지통으로 안전하게 이동합니다. 작업 중 실수로 지운 파일은 사용자가 휴지통을 직접 비우거나 디스크 용량 초과로 인한 자동 영구 삭제가 발생하지 않는 한 바탕화면 휴지통에서 원래 위치로 안전하게 복원할 수 있습니다.</div>
+            <div style="margin-top: 4px;"><strong><!--ui:html_417-->2. 중복 파일 원본 1개 보존 불변성:</strong><!--ui:html_418--> 아무리 많은 중복 사본이 존재하더라도 추천 원본 1개는 시스템에서 강제로 보존되어 사용자의 실수에 의한 전량 삭제가 원천 차단됩니다.</div>
+            <div style="margin-top: 4px;"><strong><!--ui:html_419-->3. OneDrive 및 클라우드 동기화 원본 보호:</strong><!--ui:html_420--> 클라우드와 연결된 파일은 실수로 삭제될 경우 다른 기기나 클라우드 저장소에서도 함께 삭제될 위험이 있으므로 체크박스를 비활성화하여 보호합니다. (로컬 폴더는 자유롭게 정리 가능)</div>
+          </div>
+        </div>
+
+        <!-- 2. 8개 메뉴별 상세 가이드 -->
+        <div class="card">
+          <div class="card-title"><!--ui:html_421-->📖 8개 메뉴별 정밀 사용 안내서</div>
+          <div style="font-size: 13px; line-height: 1.8; color: var(--text-muted);">
+
+            <div class="help-section-card" style="margin-top: 8px;">
+              <div class="help-section-title"><!--ui:html_422-->📊 1. 통합 대시보드</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_424--> PC 내의 안전 정리 가능 용량, 검토 대상 파일, 대용량 파일 현황을 한눈에 요약하고 클릭 한 번으로 해당 정리 화면으로 연결합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_426--> 상단 4대 요약 카드 수치 확인 → 카드를 마우스로 클릭 → 해당 탭 및 필터로 즉시 이동.<br>
+                • <strong><!--ui:html_427-->결과 확인:</strong><!--ui:html_428--> '안전 정리 가능', '검토 필요 항목', '대용량 TOP20', '보호 파일' 카드를 누르면 디스크 정리의 해당 필터 목록으로 안전하게 이동합니다.<br>
+                • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_430--> 카드를 클릭해도 파일이 자동 삭제되거나 변경되지 않는 순수 화면 이동 기능입니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_431-->🧹 2. 디스크·파일 정리 (안전 정밀 분석)</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_432--> 재생성 가능한 임시파일(.tmp, 캐시)과 오래된 로그를 3등급(안전/검토/보호)으로 정밀 분류하여 안전하게 공간을 확보합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_433--> 검사 폴더 선택 → [🔍 파일 검사 시작] → 목록 확인 및 체크 → [🔍 정리 시뮬레이션] 사전 점검 → [🗑️ 선택 항목 휴지통 이동].<br>
+                • <strong><!--ui:html_427-->결과 확인:</strong><!--ui:html_434--> 통합 파일 검색에서 조건을 조합하고 경로 복사 또는 TXT·CSV 저장을 할 수 있습니다. 유형·확장자 통계는 확인된 분석 용량을 표시하며, 이동 되돌리기는 정리 작업 이력에서 미리 볼 수 있습니다.<br>
+                • <strong><!--ui:html_435-->파일 버전 계보 분석:</strong><!--ui:html_436--> [통합 파일 검색]에서 폴더와 하위 폴더 옵션을 정한 뒤 실행합니다. 접미사를 제외한 기준 이름과 확장자가 같은 파일을 묶고, 같은 용량끼리 SHA-256을 비교합니다. 완전 중복, 추정 관련, 미확인을 구분하며 최신본의 원본 여부는 미확정입니다.<br>
+                • <strong><!--ui:html_437-->관련 문서 자동 그룹 추천:</strong><!--ui:html_438--> 같은 탭에서 지원 형식의 문서를 추천합니다. 일반어와 날짜를 제외하고 파일명이 직접 공유하는 식별어로 추천하며, 폴더와 수정일은 보조 근거입니다. 후보가 10,000개를 넘으면 범위를 줄이세요. 붙여 쓴 이름·약칭은 놓칠 수 있고, 같은 식별어를 쓰는 다른 업무가 함께 표시될 수 있습니다. 문서 본문과 업무 관계는 미확인입니다.<br>
+                • <strong><!--ui:html_439-->버튼 비활성화 이유:</strong><!--ui:html_440--> 검사 진행 중에는 [검사 시작]이 비활성화되며, 선택된 파일이 0개일 때는 [휴지통 이동] 및 [정리 시뮬레이션]이 비활성화됩니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_441-->📥 3. 스마트 파일 정리</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_442--> 선택한 폴더를 기본 유형, 문서 세부 유형 또는 사진 날짜로 정리하고, 여러 폴더의 파일을 지정한 목적지에 모을 수 있습니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_443--> 정리할 폴더·분류 방식 선택 → [폴더 분석] → 파일 선택 → [이동 계획 미리보기] → 대상 경로 확인 → [최종 승인 및 파일 이동 실행].<br>
+                • <strong><!--ui:html_427-->결과 확인:</strong><!--ui:html_444--> 미리보기에서 목적지, 충돌, 보호 사유를 확인합니다. 파일 모으기의 기본값은 복사이며 원본이 유지됩니다.<br>
+                • <strong><!--ui:html_445-->USB·외장하드 안전 복사:</strong><!--ui:html_446--> [여러 폴더 파일 모으기]에서 [복사]와 외장 장치의 기존 폴더를 선택합니다. [안전 복사 사전 점검]에서 볼륨·여유 공간·경로·충돌을 확인한 뒤 승인합니다. FAT32의 4 GiB 이상 파일과 기존 파일 덮어쓰기를 차단합니다. 원본과 검증에 성공한 복사본을 보존하고, 장치 변경이나 취소로 남은 <code>.jy_collecting</code><!--ui:html_447-->은 자동 삭제하거나 재사용하지 않습니다.<br>
+                • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_448--> 다른 볼륨으로 이동·되돌리거나 동일 볼륨 여부를 확인할 수 없으면 차단합니다. 안전 복사의 SHA-256 검증 범위는 파일 본문입니다. ADS·ACL·타임스탬프는 보존이 보장되지 않습니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_449-->👥 4. 완전 중복 파일 정밀 탐색 (SHA-256)</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_450--> 파일명이나 날짜가 달라도 내용(SHA-256 해시)이 100% 일치하는 중복 사본을 찾아내어 낭비되는 용량을 회수합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_451--> 폴더 선택 → [👥 중복 파일 탐색] → [사본만 자동 선택] 또는 수동 체크 → [🔍 정리 시뮬레이션] → [🗑️ 선택 사본 휴지통 이동].<br>
+                • <strong><!--ui:html_452-->클라우드 보호 안내:</strong><!--ui:html_453--> 탐색된 파일이 OneDrive 등 클라우드 동기화 폴더인 경우 자동 선택이 차단되고 상단에 보호 배너가 표시됩니다. 로컬 폴더 검사 시 정상 활성화됩니다.<br>
+                • <strong><!--ui:html_439-->버튼 비활성화 이유:</strong><!--ui:html_454--> 정리 가능한 사본이 0개일 때 [사본만 자동 선택]이 비활성화되며, 선택된 사본이 0개일 때 [선택 해제] 및 [휴지통 이동]이 비활성화됩니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_455-->🖼️ 5. 유사 사진 탐색 (dHash)</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_456--> 연속 촬영된 연사 사진, 리사이즈, 밝기/색감 차이가 있는 사진들을 Pillow dHash 알고리즘으로 분석하여 고화질 원본 보존을 지원합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_457--> 사진 폴더 지정 → 유사도 임계값 선택 → [🖼️ 유사 사진 탐색] → 표에서 [대조] 클릭 → 1:1 대조 모달 창에서 사진 비교 → 보존 원본 선택.<br>
+                • <strong><!--ui:html_427-->결과 확인:</strong><!--ui:html_458--> [대조] 클릭 시 목록 스크롤을 유지한 채 1:1 대조 모달이 열려 썸네일, 해상도, 파일 크기를 비교할 수 있습니다.<br>
+                • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_459--> 유사 사진은 직접 대조 후 정리합니다. 유사 동영상 탐색은 지원하지 않습니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_460-->🛠️ 6. 파일 편의 도구 (이름변경 · 변환 · EXIF)</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_461--> 대량 파일 일괄 이름 변경(Renamer), 이미지 포맷/크기 일괄 변환(Converter), 사진 촬영 상세 메타데이터 열람(EXIF Viewer)을 제공합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_462--> 도구 탭 선택 → 폴더/파일 및 옵션 지정 → [변경 미리보기] 확인 → [일괄 변경 실행] 또는 [변환 시작].<br>
+                • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_463--> 파일명 변경 시 기존 파일과 이름 충돌이 감지되면 파일 유실을 막기 위해 [실행] 버튼이 자동으로 비활성화됩니다. 이미지 변환은 원본을 보존한 채 별도 폴더에 생성됩니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_464-->📊 7. 백업·폴더 대조 비교</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_465--> 기준 폴더(Source) 또는 백업 ZIP 압축파일과 비교 대상 폴더(Target)의 파일 목록, 용량, 수정일시를 대조하여 일치, 변경, 누락, 신규 파일을 정밀 비교합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_466--> 기준 경로(폴더 또는 ZIP 파일) 및 비교 대상 폴더 지정 → [📊 대조 비교 시작] → 컬러 배지 상태 확인 → [CSV/JSON으로 내보내기].<br>
+                • <strong><!--ui:html_467-->정리 전후 폴더 구조 비교:</strong><!--ui:html_468--> 정리 전에 폴더와 필터를 지정하여 [새 기준 기록]을 누른 뒤 정리 후 [현재 상태 비교]로 추가·제거·변경·유지와 용량 증감을 확인합니다. 작업 이력으로 확인된 이동과 추정 이동을 구분합니다. 보호 정책이 변경되면 새 기준을 기록하세요.<br>
+                • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_469--> 기준 기록은 앱이 실행되는 동안 유지되며 새 기록이 정상 완료될 때 교체됩니다. 접근 오류로 확인하지 못한 범위는 미확인이고 전체 증감 및 본문 동일성은 확정하지 않습니다. 두 폴더·ZIP 대조와 전후 구조 비교는 모두 읽기 전용입니다.
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_470-->ℹ️ 8. 사용 설명서 &<!--ui:html_471--> 프로그램 정보</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_472--> JY File Cleaner의 전체 안전 보장 원칙, 8대 메뉴 상세 매뉴얼, 버전 정보, 기술 스택, 라이선스를 열람할 수 있는 공식 안내 공간입니다.<br>
+                • <strong><!--ui:html_473-->도움말 팝업:</strong><!--ui:html_474--> 화면 상단 헤더의 [❓ 도움말] 버튼을 누르면 언제든지 현재 보고 있는 메뉴의 6대 핵심 항목 안내가 즉시 팝업으로 제공됩니다.
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 3. 프로그램 정보 및 라이선스 고지 -->
+        <div class="card">
+          <div class="card-title"><!--ui:html_475-->ℹ️ 프로그램 정보 및 라이선스 고지</div>
+          <div style="font-size: 12px; color: var(--text-muted); line-height: 1.8;">
+            <div><!--ui:html_476-->• 프로그램명: <strong>JY File Cleaner</strong></div>
+            <div><!--ui:html_477-->• 버전: <strong>v2.3.0</strong></div>
+            <div><!--ui:html_478-->• 개발자: <strong>JYrun</strong><!--ui:html_479--> (제작 표기: Developed by JYrun)</div>
+            <div><!--ui:html_480-->• 공식 블로그: <strong>하늘구름그리고별</strong> (<a href="https://blog.naver.com/asdfgh1" onclick="event.preventDefault(); openExternalUrl('https://blog.naver.com/asdfgh1');" style="color: var(--primary); text-decoration: underline; cursor: pointer;">https://blog.naver.com/asdfgh1</a>)</div>
+            <div style="margin-top: 8px; margin-bottom: 8px;">
+              <button class="btn btn-primary btn-sm" onclick="openExternalUrl('https://blog.naver.com/asdfgh1')"><!--ui:html_482-->🌐 개발자 공식 블로그 방문 (하늘구름그리고별)</button>
+            </div>
+            <div><!--ui:html_483-->• 대상 운영체제: <strong>Windows 10 / Windows 11</strong> (64-bit)</div>
+            <div><!--ui:html_484-->• 핵심 기술: Python 3.14 / pywebview (WebView2) / Pillow / hashlib SHA-256 / Windows Shell32 API</div>
+            <div><!--ui:html_485-->• 안전 보호 메커니즘: Windows Recycle Bin 연동, OneDrive Cloud Sync Lock, Dry Run Pre-check</div>
+            <div><!--ui:html_486-->• 라이선스: 무료 개인/업무용 배포판 (Freeware)</div>
+            <div><!--ui:html_487-->• 외부 런타임:
+              <a href="https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/" onclick="event.preventDefault(); openExternalUrl(this.href);">Microsoft Visual C++ v14 Redistributable(x64)</a>,
+              <a href="https://developer.microsoft.com/microsoft-edge/webview2/#download-section" onclick="event.preventDefault(); openExternalUrl(this.href);">Microsoft Edge WebView2 Evergreen</a><!--ui:html_488-->.
+              WebView2가 없으면 Tkinter 화면을 사용할 수 있습니다. 구성별 라이선스와 Windows CPython 추가 고지는 배포본 안내를 확인하세요.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Footer -->
+    <footer class="bottom-footer">
+      <div class="header-status-badge" id="global-badge" role="status">
+        <span class="status-indicator" aria-hidden="true"></span>
+        <span id="global-status-txt"><!--ui:html_489-->준비 완료</span>
+      </div>
+      <div><!--ui:html_490-->개발자: JYrun | v2.3.0</div>
+    </footer>
+  </div>
+
+  <!-- ---------------- Modal: Downloads Plan Preview ---------------- -->
+  <div class="modal-backdrop" id="dl-plan-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span class="modal-title" id="modal-dl-title"><!--ui:html_491-->📋 1단계: 스마트 파일 정리 — 이동 계획 미리보기</span>
+        <button class="btn btn-outline btn-sm" onclick="closeDownloadsPlanModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info" style="margin-bottom: 12px;"><!--ui:html_492-->
+          승인 전에 대상 경로와 파일별 상태를 확인하세요.
+        </div>
+        <p style="font-size: 13px; margin-bottom: 10px; color: var(--navy);"><!--ui:html_493-->
+          선택한 <strong id="modal-dl-count">0</strong><!--ui:html_494-->개 파일의 목적지입니다.
+        </p>
+        <div class="table-wrapper" style="max-height: 320px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th><!--ui:html_182-->파일명</th>
+                <th style="width: 100px;"><!--ui:html_495-->분류 폴더</th>
+                <th><!--ui:html_496-->예상 목적지 전체 경로</th>
+                <th style="width: 130px;"><!--ui:html_065-->상태</th>
+              </tr>
+            </thead>
+            <tbody id="modal-dl-tbody"></tbody>
+          </table>
+        </div>
+        <div id="modal-dl-note" style="margin-top: 12px; font-size: 12px; color: var(--text-muted);"><!--ui:html_497-->
+          * 동일한 이름의 파일이 목적지에 이미 존재할 경우 자동으로 '(1)', '(2)' 번호를 부여하여 덮어쓰기 유실을 방지합니다.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeDownloadsPlanModal()"><!--ui:html_498-->취소 (닫기)</button>
+        <button class="btn btn-success" onclick="confirmExecuteDownloadsPlan()"><!--ui:html_499-->✅ 2단계: 최종 승인 및 파일 이동 실행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------------- Modal: Dry Run Simulation Report ---------------- -->
+  <div class="modal-backdrop" id="dry-run-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span class="modal-title" id="dry-run-modal-title"><!--ui:html_500-->🔍 정리 시뮬레이션 결과 (Dry Run)</span>
+        <button class="btn btn-outline btn-sm" onclick="closeDryRunModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: var(--safe-bg); border: 1px solid var(--safe-outline); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 12px; font-size: 13px; color: var(--safe);">
+          <strong><!--ui:html_501-->🛡️ 시뮬레이션 모드 안내:</strong><!--ui:html_502--> 실제 파일은 전혀 삭제되거나 이동되지 않았습니다. 3단계 안전성 검증을 거친 결과입니다.
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;">
+          <div style="background: var(--surface-inset); border: 1px solid var(--border); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-muted);"><!--ui:html_503-->정리 가능 파일</div>
+            <div style="font-size: 16px; font-weight: 700; color: var(--safe);" id="dry-run-cleanable-cnt"><!--ui:html_223-->0개</div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="dry-run-cleanable-sz">0 B</div>
+          </div>
+          <div style="background: var(--surface-inset); border: 1px solid var(--border); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-muted);"><!--ui:html_504-->보호 차단 파일</div>
+            <div style="font-size: 16px; font-weight: 700; color: var(--danger);" id="dry-run-blocked-cnt"><!--ui:html_223-->0개</div>
+            <div style="font-size: 11px; color: var(--text-muted);"><!--ui:html_505-->클라우드/OS/보호</div>
+          </div>
+          <div style="background: var(--surface-inset); border: 1px solid var(--border); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-muted);"><!--ui:html_506-->이동 대상 논리 용량</div>
+            <div style="font-size: 16px; font-weight: 700; color: var(--primary);" id="dry-run-saving-sz">0 B</div>
+            <div style="font-size: 11px; color: var(--text-muted);"><!--ui:html_507-->실제 확보 용량 미측정</div>
+          </div>
+        </div>
+
+        <div class="table-wrapper" style="max-height: 260px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 90px;"><!--ui:html_065-->상태</th>
+                <th><!--ui:html_182-->파일명</th>
+                <th style="width: 80px; text-align: right;"><!--ui:html_118-->크기</th>
+                <th style="width: 200px;"><!--ui:html_508-->판정 및 차단 사유</th>
+              </tr>
+            </thead>
+            <tbody id="dry-run-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeDryRunModal()"><!--ui:html_124-->닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------------- Modal: Similar Photo Comparison ---------------- -->
+  <div class="modal-backdrop" id="photo-compare-modal">
+    <div class="modal-dialog" style="max-width: 880px;">
+      <div class="modal-header">
+        <span class="modal-title" id="photo-compare-modal-title"><!--ui:html_509-->🔍 유사 사진 1:1 정밀 대조 비교</span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <span id="photo-modal-nav-lbl" style="font-size: 12px; color: var(--text-muted); font-weight: 600;"><!--ui:html_510-->그룹 1 / 1</span>
+          <button class="btn btn-outline btn-sm" id="btn-photo-modal-prev" onclick="navPhotoCompareGroup(-1)"><!--ui:html_511-->◀ 이전 그룹</button>
+          <button class="btn btn-outline btn-sm" id="btn-photo-modal-next" onclick="navPhotoCompareGroup(1)"><!--ui:html_512-->다음 그룹 ▶</button>
+          <button class="btn btn-outline btn-sm" onclick="closePhotoCompareModal()">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info" style="margin-bottom: 12px; font-size: 12px;">
+          💡 <strong><!--ui:html_513-->dHash 지각 해시 유사 사진 원칙:</strong><!--ui:html_514--> 유사 사진은 미세한 연사·리사이즈 차이일 수 있으므로 <strong><!--ui:html_515-->자동 삭제되지 않습니다.</strong><!--ui:html_516--> 두 사진의 해상도와 크기를 대조한 후 최선의 원본을 선택하세요.
+        </div>
+        <div class="photo-compare-grid" style="margin-top: 0;">
+          <div class="photo-compare-card" id="photo-card-left">
+            <div class="photo-thumb-container"><img data-ui-alt="html_517" class="photo-thumb-img" id="thumb-modal-left" src="" alt="사진 1"></div>
+            <div id="badge-modal-left" style="margin-bottom: 8px;"></div>
+            <div class="photo-meta-list" id="meta-modal-left"></div>
+            <button class="btn btn-outline btn-sm" id="btn-photo-keep-left" style="margin-top: 10px; width: 100%; font-weight: 700;" onclick="setPhotoKeepCandidate('left')"><!--ui:html_518-->⭐ 이 사진을 보존 원본으로 선택</button>
+          </div>
+          <div class="photo-compare-card" id="photo-card-right">
+            <div class="photo-thumb-container"><img data-ui-alt="html_519" class="photo-thumb-img" id="thumb-modal-right" src="" alt="사진 2"></div>
+            <div id="badge-modal-right" style="margin-bottom: 8px;"></div>
+            <div class="photo-meta-list" id="meta-modal-right"></div>
+            <button class="btn btn-outline btn-sm" id="btn-photo-keep-right" style="margin-top: 10px; width: 100%; font-weight: 700;" onclick="setPhotoKeepCandidate('right')"><!--ui:html_518-->⭐ 이 사진을 보존 원본으로 선택</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-outline btn-sm" id="btn-photo-dry-run" onclick="simulateSimilarPhotoDryRun()"><!--ui:html_520-->🔍 사전 점검 (시뮬레이션)</button>
+          <button class="btn btn-danger btn-sm" id="btn-photo-recycle" onclick="recycleSimilarPhotoAction()"><!--ui:html_281-->🗑️ 선택 사본 휴지통 이동</button>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="closePhotoCompareModal()"><!--ui:html_521-->목록으로 돌아가기 (닫기)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------------- Modal: Contextual Help & Guide ---------------- -->
+  <div class="modal-backdrop" id="help-modal">
+    <div class="modal-dialog" style="max-width: 780px;">
+      <div class="modal-header">
+        <span class="modal-title" id="help-modal-title"><!--ui:html_522-->📖 메뉴 사용 도움말</span>
+        <button class="btn btn-outline btn-sm" onclick="closeHelpModal()">✕</button>
+      </div>
+      <div class="modal-body" id="help-modal-body" style="max-height: 65vh; overflow-y: auto;">
+        <!-- Dynamic Help Content Injected by JS -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeHelpModal()"><!--ui:html_523-->확인 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

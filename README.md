@@ -4,6 +4,10 @@
 
 Developed by JYrun. Free for personal and business use on Windows x64.
 
+[![Dashboard in English](images/v2.3.0/10_english_dashboard.png)](images/v2.3.0/10_english_dashboard.png)
+
+Captured in the v2.3.0 WebView2 app using synthetic test files.
+
 ## What’s new
 
 - One executable with Korean and English display languages.
@@ -27,3 +31,25 @@ On Windows 10 Pro x64, the BUILD-22 Korean and BUILD-23 English packages were me
 The ZIP is **26,929,663 bytes**. SHA-256 `292fadcfcfe04d8ee94fedf2074b2f21a1ead6a51817afe3e1e2720c7da7ae36`.
 
 Copyright © 2026 JYrun. Each third-party component retains its license. By downloading, installing, or running this software you agree to the included licenses and the protection terms for Microsoft Distributable Code in the Windows CPython conditions. Permitted redistribution must preserve copyright, trademark, patent and license notices and pass on equivalent protection terms to downstream recipients. See [Distribution](DISTRIBUTION.md), [Third-party notices](THIRD_PARTY_NOTICES.md), and the [bundled CPython license](licenses/CPython-3.14.7/LICENSE.txt). The ZIP contains the BUILD-23 packaging-time approval status. The GitHub release page shows the current publication status.
+
+## Feature screenshots
+
+Select a screenshot to open the full-size PNG.
+
+| File search results | Extension statistics and folder treemap |
+| --- | --- |
+| [![File search results](images/v2.3.0/02_file_search.png)](images/v2.3.0/02_file_search.png) | [![Extension statistics and folder treemap](images/v2.3.0/03_storage_analysis.png)](images/v2.3.0/03_storage_analysis.png) |
+
+| Exact duplicate results | Similar photo comparison |
+| --- | --- |
+| [![Exact duplicate results](images/v2.3.0/04_duplicate_files.png)](images/v2.3.0/04_duplicate_files.png) | [![Similar photo comparison](images/v2.3.0/05_similar_photos.png)](images/v2.3.0/05_similar_photos.png) |
+
+| Smart Organization results | File versions and related documents |
+| --- | --- |
+| [![Smart Organization results](images/v2.3.0/06_smart_downloads.png)](images/v2.3.0/06_smart_downloads.png) | [![File versions and related documents](images/v2.3.0/07_file_versions.png)](images/v2.3.0/07_file_versions.png) |
+
+| Safe Copy preflight results | Protected folders and cleanup history |
+| --- | --- |
+| [![Safe Copy preflight results](images/v2.3.0/08_safe_copy.png)](images/v2.3.0/08_safe_copy.png) | [![Protected folders and cleanup history](images/v2.3.0/09_file_protection.png)](images/v2.3.0/09_file_protection.png) |
+
+The Safe Copy image shows preflight results for synthetic files on a local NTFS destination.

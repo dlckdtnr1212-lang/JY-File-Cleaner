@@ -4,6 +4,10 @@
 
 Developed by JYrun. Windows x64용 개인·업무용 무료 파일 관리 프로그램입니다.
 
+[![메인 대시보드](images/v2.3.0/01_dashboard.png)](images/v2.3.0/01_dashboard.png)
+
+합성 시험 파일로 실행한 v2.3.0 WebView2 실제 화면입니다.
+
 ## 새 기능
 
 - 단일 실행 파일에서 한국어와 English 표시를 지원합니다.
@@ -27,3 +31,25 @@ Windows 10 Pro x64에서 동일한 NTFS 합성 파일 10만 개를 사용해 BUI
 ZIP은 **26,929,663바이트**입니다. SHA-256 `292fadcfcfe04d8ee94fedf2074b2f21a1ead6a51817afe3e1e2720c7da7ae36`.
 
 Copyright © 2026 JYrun. 제3자 구성은 각각의 라이선스를 따릅니다. 다운로드·설치 또는 실행하면 동봉 라이선스와 CPython Windows 추가 조건에 포함된 Microsoft Distributable Code 보호 조건에 동의하게 됩니다. 허용된 재배포 시 원문과 저작권·상표·특허·라이선스 고지를 유지하고 하위 사용자와 재배포자에게 동등한 보호 조건을 적용해야 합니다. [배포 안내](DISTRIBUTION.md), [제3자 고지](THIRD_PARTY_NOTICES.md), [CPython 동봉 원문](licenses/CPython-3.14.7/LICENSE.txt)을 확인하세요. ZIP 내부의 승인 대기 표시는 BUILD-23 패키징 시점 기록입니다. 현재 공개 상태는 GitHub Release 페이지에서 확인할 수 있습니다.
+
+## 기능별 스크린샷
+
+이미지를 선택하면 PNG 원본을 볼 수 있습니다.
+
+| 통합 파일 검색 결과 | 확장자 통계·폴더 트리맵 |
+| --- | --- |
+| [![통합 파일 검색 결과](images/v2.3.0/02_file_search.png)](images/v2.3.0/02_file_search.png) | [![확장자 통계·폴더 트리맵](images/v2.3.0/03_storage_analysis.png)](images/v2.3.0/03_storage_analysis.png) |
+
+| 중복 파일 검색 결과 | 유사 사진 대조 |
+| --- | --- |
+| [![중복 파일 검색 결과](images/v2.3.0/04_duplicate_files.png)](images/v2.3.0/04_duplicate_files.png) | [![유사 사진 대조](images/v2.3.0/05_similar_photos.png)](images/v2.3.0/05_similar_photos.png) |
+
+| 다운로드 스마트 정리 | 파일 버전 계보·관련 문서 |
+| --- | --- |
+| [![다운로드 스마트 정리](images/v2.3.0/06_smart_downloads.png)](images/v2.3.0/06_smart_downloads.png) | [![파일 버전 계보·관련 문서](images/v2.3.0/07_file_versions.png)](images/v2.3.0/07_file_versions.png) |
+
+| 안전 복사 사전 점검 | 보호 폴더·작업 이력 |
+| --- | --- |
+| [![안전 복사 사전 점검](images/v2.3.0/08_safe_copy.png)](images/v2.3.0/08_safe_copy.png) | [![보호 폴더·작업 이력](images/v2.3.0/09_file_protection.png)](images/v2.3.0/09_file_protection.png) |
+
+안전 복사 이미지는 합성 파일을 로컬 NTFS에 복사하기 전의 사전 점검 결과입니다.

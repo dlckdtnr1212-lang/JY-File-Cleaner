@@ -1,25 +1,21 @@
-# JY File Cleaner v2.3.0
+# JY File Cleaner v2.4.0
 
-[한국어](README.ko.md) · [Download v2.3.0](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/tag/v2.3.0) · [Official blog](https://blog.naver.com/asdfgh1)
+[한국어](README.ko.md) · [Download v2.4.0](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.4.0/JY_File_Cleaner_v2.4.0.zip) · [Official blog](https://blog.naver.com/asdfgh1)
 
 Developed by JYrun. Free for personal and business use on Windows x64.
 
-[![Dashboard in English](images/v2.3.0/10_english_dashboard.png)](images/v2.3.0/10_english_dashboard.png)
+[![Dashboard in English](images/v2.4.0/en/01-dashboard.png)](images/v2.4.0/en/01-dashboard.png)
 
-Captured in the v2.3.0 WebView2 app using synthetic test files.
+Captured in the v2.4.0 WebView2 app using synthetic test files.
 
 ## What’s new
 
-- One executable with Korean and English display languages.
-- Search files and refine the entire previous completed result. Start a fresh search to find new or changed files. The app rechecks files before actions.
-- Review file version groups and related documents, copy to an external drive after preview and approval, and compare folder structure before and after cleanup.
-
-The WebView2 interface includes Dashboard, Disk & File Cleanup, Smart Organization, Duplicate Finder, Similar Photos, File Tools, Backup & Folder Compare, and Help & Safety. Confirm paths and review the plan before applying file operations.
+The redesigned WebView2 interface uses a lighter dashboard, clearer result tables and a refreshed side-by-side photo comparison. The Korean and English display options and all eight menus are available in the same executable.
 
 ## Install and change language
 
 1. Install or repair the Microsoft [Visual C++ v14 Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe) if needed. The eight-menu interface also requires the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section).
-2. Download and fully extract `JY_File_Cleaner_v2.3.0.zip`. Keep `_internal` next to `JY_File_Cleaner_v2.3.0.exe`. Python is included.
+2. Download and fully extract `JY_File_Cleaner_v2.4.0.zip`. Keep `_internal` next to `JY_File_Cleaner_v2.4.0.exe`. Python is included.
 3. Select **Help & Safety → Display language**, save English, then restart. Launch with `--classic` for Tkinter, which has its own display-language selector. Korean is the default and is used if the language catalog cannot be loaded.
 
 ## Complete feature guide
@@ -78,32 +74,33 @@ The steps below refer to the eight-menu WebView2 interface unless marked **Class
 
 ## Verification and performance
 
-On Windows 10 Pro x64, the BUILD-22 Korean and BUILD-23 English packages were measured three times each on the same 100,000 synthetic NTFS files. Median full-search completion was 6.22 → 6.58 seconds and the first result appeared in 59.9 → 71.5 milliseconds. Median filtering within results was at most 81 milliseconds across four tested conditions. These are local measurements. Windows 11, a separate PC without Python, computers without the required VC or WebView2 runtimes and runtime recovery on those computers, and real external file systems and cloud accounts were outside the test coverage.
+On Windows 10 Pro x64 (build 19045, Ryzen 5 5600, WebView2 159.0.4402.55, SATA NTFS), we tested the English BUILD-23 and BUILD-24 packages three times each against the same 100,000 synthetic files. Median first-row time was 53.8 → 82.0 ms, and full-search time was 6.231 → 6.506 s (+4.41%). The four in-results filter medians for BUILD-24 were 39.7, 45.4, 71.0 and 78.2 ms. The first-row times for BUILD-24 ranged from 50.3 to 170.1 ms. OS caches were not reset. Windows 11, separate PCs without the required runtimes, physical external drives and real cloud accounts were outside this test.
 
 ## File integrity and license
 
-The ZIP is **26,929,663 bytes**. SHA-256 `292fadcfcfe04d8ee94fedf2074b2f21a1ead6a51817afe3e1e2720c7da7ae36`.
+The ZIP is **26,925,694 bytes**. SHA-256 `aa646b9ed66f37b88f7b828e1f87fa154d8fb0eb5f9499dce5153bfc4cbab099`.
 
-Copyright © 2026 JYrun. Each third-party component retains its license. By downloading, installing, or running this software you agree to the included licenses and the protection terms for Microsoft Distributable Code in the Windows CPython conditions. Permitted redistribution must preserve copyright, trademark, patent and license notices and pass on equivalent protection terms to downstream recipients. See [Distribution](DISTRIBUTION.md), [Third-party notices](THIRD_PARTY_NOTICES.md), and the [bundled CPython license](licenses/CPython-3.14.7/LICENSE.txt). The ZIP contains the BUILD-23 packaging-time approval status. The GitHub release page shows the current publication status.
+Copyright © 2026 JYrun. Each third-party component retains its license. By downloading, installing, or running this software you agree to the included licenses and the protection terms for Microsoft Distributable Code in the Windows CPython conditions. Permitted redistribution must preserve copyright, trademark, patent and license notices and pass on equivalent protection terms to downstream recipients. See [Distribution](DISTRIBUTION.md), [Third-party notices](THIRD_PARTY_NOTICES.md), and the [bundled CPython license](licenses/CPython-3.14.7/LICENSE.txt). The ZIP contains the BUILD-24 packaging-time approval status. The GitHub release page shows the current publication status.
 
-## Feature screenshots
 
-Select a screenshot to open the full-size PNG.
+## Screenshot gallery
 
-| File search results | Extension statistics and folder treemap |
-| --- | --- |
-| [![File search results](images/v2.3.0/02_file_search.png)](images/v2.3.0/02_file_search.png) | [![Extension statistics and folder treemap](images/v2.3.0/03_storage_analysis.png)](images/v2.3.0/03_storage_analysis.png) |
+[![Dashboard](images/v2.4.0/en/01-dashboard.png)](images/v2.4.0/en/01-dashboard.png)
 
-| Exact duplicate results | Similar photo comparison |
-| --- | --- |
-| [![Exact duplicate results](images/v2.3.0/04_duplicate_files.png)](images/v2.3.0/04_duplicate_files.png) | [![Similar photo comparison](images/v2.3.0/05_similar_photos.png)](images/v2.3.0/05_similar_photos.png) |
+[![Disk cleanup](images/v2.4.0/en/02-disk.png)](images/v2.4.0/en/02-disk.png)
 
-| Smart Organization results | File versions and related documents |
-| --- | --- |
-| [![Smart Organization results](images/v2.3.0/06_smart_downloads.png)](images/v2.3.0/06_smart_downloads.png) | [![File versions and related documents](images/v2.3.0/07_file_versions.png)](images/v2.3.0/07_file_versions.png) |
+[![Extension statistics](images/v2.4.0/en/02b-disk-chart.png)](images/v2.4.0/en/02b-disk-chart.png)
 
-| Safe Copy preflight results | Protected folders and cleanup history |
-| --- | --- |
-| [![Safe Copy preflight results](images/v2.3.0/08_safe_copy.png)](images/v2.3.0/08_safe_copy.png) | [![Protected folders and cleanup history](images/v2.3.0/09_file_protection.png)](images/v2.3.0/09_file_protection.png) |
+[![Smart Organization](images/v2.4.0/en/03-smart.png)](images/v2.4.0/en/03-smart.png)
 
-The Safe Copy image shows preflight results for synthetic files on a local NTFS destination.
+[![Duplicate Finder](images/v2.4.0/en/04-duplicates.png)](images/v2.4.0/en/04-duplicates.png)
+
+[![Similar Photos](images/v2.4.0/en/05-photos.png)](images/v2.4.0/en/05-photos.png)
+
+[![Photo comparison](images/v2.4.0/en/05b-photo-compare-125.png)](images/v2.4.0/en/05b-photo-compare-125.png)
+
+[![File Tools](images/v2.4.0/en/06-tools.png)](images/v2.4.0/en/06-tools.png)
+
+[![Backup & Folder Compare](images/v2.4.0/en/07-compare.png)](images/v2.4.0/en/07-compare.png)
+
+[![Help & Safety](images/v2.4.0/en/08-help-and-safety.png)](images/v2.4.0/en/08-help-and-safety.png)

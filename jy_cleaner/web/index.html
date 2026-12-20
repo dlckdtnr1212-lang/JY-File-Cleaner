@@ -3,17 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-ui-text="html_001">JY File Cleaner v2.3.0 — 올인원 Windows 파일 관리자</title>
+  <title data-ui-text="html_001">JY File Cleaner v2.4.0 — 올인원 Windows 파일 관리자</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- ---------------- Sidebar ---------------- -->
   <aside class="sidebar">
     <div class="brand-section">
-      <div class="brand-emblem" aria-hidden="true">
-        <div class="brand-orbit"></div>
-        <div class="brand-cube"><span></span><span></span><span></span></div>
-      </div>
+      <div class="brand-emblem" aria-hidden="true">JY</div>
       <div class="brand-copy">
         <div class="brand-title">JY File Cleaner</div>
         <div class="brand-subtitle"><!--ui:html_002-->파일 정리 · 분석 · 관리</div>
@@ -56,7 +53,6 @@
         <span data-ui-text="nav_about">설명서 및 안전 정보</span>
       </button></li>
     </ul>
-    <div class="sidebar-grid" aria-hidden="true"></div>
   </aside>
 
   <!-- ---------------- Main Area ---------------- -->
@@ -83,17 +79,9 @@
       <!-- VIEW 1: 대시보드                                         -->
       <!-- ======================================================== -->
       <section class="view-panel active" id="view-dashboard">
-        <div class="card dashboard-actions">
-          <div class="card-title">
-            <span><!--ui:html_017-->빠른 작업</span>
-          </div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button class="btn btn-primary" onclick="quickNav('cleaner')"><!--ui:html_018-->🔍 디스크 정밀 검사 시작</button>
-            <button class="btn btn-outline" onclick="quickNav('downloads')"><!--ui:html_019-->📥 스마트 파일 정리</button>
-            <button class="btn btn-outline" onclick="quickNav('duplicates')"><!--ui:html_020-->👥 완전 중복 파일 탐색</button>
-            <button class="btn btn-outline" onclick="quickNav('photos')"><!--ui:html_021-->🖼️ 유사/연사 사진 탐색</button>
-            <button class="btn btn-outline" onclick="quickNav('tools')"><!--ui:html_022-->🛠️ 파일명 일괄 변경</button>
-          </div>
+        <div class="card dashboard-banner">
+          <div class="dashboard-art" aria-hidden="true"><span>JY</span></div>
+          <h2>JY File Cleaner</h2>
         </div>
 
         <div class="cards-grid-4">
@@ -116,6 +104,19 @@
             <div class="metric-label"><!--ui:html_033-->⚪ 보호된 시스템/코드 <span style="font-size: 10px; color: var(--primary);">➔</span></div>
             <div class="metric-value" style="color: var(--text-dim);" id="dash-protected-size">0 B</div>
             <div class="metric-sub" id="dash-protected-count"><!--ui:html_034-->분석 결과의 보호 항목</div>
+          </div>
+        </div>
+
+        <div class="card dashboard-actions">
+          <div class="card-title">
+            <span><!--ui:html_017-->빠른 작업</span>
+          </div>
+          <div class="dashboard-action-grid">
+            <button class="btn btn-primary" onclick="quickNav('cleaner')"><!--ui:html_018-->🔍 디스크 정밀 검사 시작</button>
+            <button class="btn btn-outline" onclick="quickNav('downloads')"><!--ui:html_019-->📥 스마트 파일 정리</button>
+            <button class="btn btn-outline" onclick="quickNav('duplicates')"><!--ui:html_020-->👥 완전 중복 파일 탐색</button>
+            <button class="btn btn-outline" onclick="quickNav('photos')"><!--ui:html_021-->🖼️ 유사/연사 사진 탐색</button>
+            <button class="btn btn-outline" onclick="quickNav('tools')"><!--ui:html_022-->🛠️ 파일명 일괄 변경</button>
           </div>
         </div>
 
@@ -710,10 +711,10 @@
       <!-- ======================================================== -->
       <section class="view-panel" id="view-photos">
         <div class="control-bar" style="flex-wrap: wrap;">
-          <input data-ui-placeholder="html_286" type="text" class="input-text" id="photo-folder-input" placeholder="사진 폴더..." style="min-width: 260px;">
+          <input data-ui-placeholder="html_286" type="text" class="input-text" id="photo-folder-input" placeholder="사진 폴더...">
           <button class="btn btn-outline" onclick="browseFolder('photo-folder-input')"><!--ui:html_054-->찾아보기…</button>
-          <div style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">
-            <label for="photo-threshold-select" style="font-size: 12px; font-weight: 600; white-space: nowrap;"><!--ui:html_287-->유사도 기준:</label>
+          <div class="photo-threshold">
+            <label for="photo-threshold-select"><!--ui:html_287-->유사도 기준:</label>
             <select class="select-box" id="photo-threshold-select">
               <option value="3"><!--ui:html_288-->매우 유사 (해밍거리 3 이하 · 미세 차이만 감지)</option>
               <option value="5" selected><!--ui:html_289-->유사 사진 (해밍거리 5 이하 · 권장 기준)</option>
@@ -785,7 +786,7 @@
 
           <div class="card">
             <div class="card-title"><!--ui:html_313-->변경 규칙 설정 (Windows 예약어·금지문자 자동 정제)</div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px;">
+            <div class="rename-rules">
               <div>
                 <label style="font-size: 12px; font-weight: 600;"><!--ui:html_314-->찾을 문자열:</label>
                 <input data-ui-placeholder="html_315" type="text" class="input-text" id="rename-find" placeholder="예: IMG_2026">
@@ -803,11 +804,11 @@
                 <input data-ui-placeholder="html_321" type="text" class="input-text" id="rename-suffix" placeholder="예: _v1">
               </div>
             </div>
-            <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div class="rename-actions">
               <label style="font-size: 12px; cursor: pointer;">
                 <input type="checkbox" id="rename-num-chk"><!--ui:html_322--> 일련번호 자동 부여 (_01, _02, _03...)
               </label>
-              <div style="display: flex; gap: 8px;">
+              <div class="table-actions">
                 <button class="btn btn-outline btn-sm" onclick="previewRenameAction()"><!--ui:html_323-->🔄 미리보기 갱신</button>
                 <button class="btn btn-success btn-sm" id="btn-rename-exec" onclick="executeRenameAction()" disabled><!--ui:html_324-->💾 변경 실행</button>
               </div>
@@ -1162,7 +1163,7 @@
           <div class="card-title"><!--ui:html_475-->ℹ️ 프로그램 정보 및 라이선스 고지</div>
           <div style="font-size: 12px; color: var(--text-muted); line-height: 1.8;">
             <div><!--ui:html_476-->• 프로그램명: <strong>JY File Cleaner</strong></div>
-            <div><!--ui:html_477-->• 버전: <strong>v2.3.0</strong></div>
+            <div><!--ui:html_477-->• 버전: <strong>v2.4.0</strong></div>
             <div><!--ui:html_478-->• 개발자: <strong>JYrun</strong><!--ui:html_479--> (제작 표기: Developed by JYrun)</div>
             <div><!--ui:html_480-->• 공식 블로그: <strong>하늘구름그리고별</strong> (<a href="https://blog.naver.com/asdfgh1" onclick="event.preventDefault(); openExternalUrl('https://blog.naver.com/asdfgh1');" style="color: var(--primary); text-decoration: underline; cursor: pointer;">https://blog.naver.com/asdfgh1</a>)</div>
             <div style="margin-top: 8px; margin-bottom: 8px;">
@@ -1188,7 +1189,7 @@
         <span class="status-indicator" aria-hidden="true"></span>
         <span id="global-status-txt"><!--ui:html_489-->준비 완료</span>
       </div>
-      <div><!--ui:html_490-->개발자: JYrun | v2.3.0</div>
+      <div><!--ui:html_490-->개발자: JYrun | v2.4.0</div>
     </footer>
   </div>
 
@@ -1284,7 +1285,7 @@
     <div class="modal-dialog" style="max-width: 880px;">
       <div class="modal-header">
         <span class="modal-title" id="photo-compare-modal-title"><!--ui:html_509-->🔍 유사 사진 1:1 정밀 대조 비교</span>
-        <div style="display: flex; gap: 8px; align-items: center;">
+        <div class="photo-modal-actions">
           <span id="photo-modal-nav-lbl" style="font-size: 12px; color: var(--text-muted); font-weight: 600;"><!--ui:html_510-->그룹 1 / 1</span>
           <button class="btn btn-outline btn-sm" id="btn-photo-modal-prev" onclick="navPhotoCompareGroup(-1)"><!--ui:html_511-->◀ 이전 그룹</button>
           <button class="btn btn-outline btn-sm" id="btn-photo-modal-next" onclick="navPhotoCompareGroup(1)"><!--ui:html_512-->다음 그룹 ▶</button>
@@ -1311,7 +1312,7 @@
         </div>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
-        <div style="display: flex; gap: 8px;">
+        <div class="photo-modal-actions">
           <button class="btn btn-outline btn-sm" id="btn-photo-dry-run" onclick="simulateSimilarPhotoDryRun()"><!--ui:html_520-->🔍 사전 점검 (시뮬레이션)</button>
           <button class="btn btn-danger btn-sm" id="btn-photo-recycle" onclick="recycleSimilarPhotoAction()"><!--ui:html_281-->🗑️ 선택 사본 휴지통 이동</button>
         </div>

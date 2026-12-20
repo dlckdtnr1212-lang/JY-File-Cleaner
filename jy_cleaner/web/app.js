@@ -1,5 +1,5 @@
 /**
- * JY File Cleaner v2.3.0 — Frontend Application Logic
+ * JY File Cleaner v2.4.0 — Frontend Application Logic
  * Developer: JYrun
  */
 
@@ -5339,7 +5339,7 @@ const MENU_HELP_DATA = {
       </ol>
     `,
     example: '안전 정리와 검토 대상의 구체적 차이나 OneDrive 클라우드 보호 정책의 작동 원리를 확인하고자 할 때 열람합니다.',
-    verification: '프로그램 버전(v2.3.0), 외부 런타임 설치 안내 및 배포본의 라이선스 고지 위치를 확인할 수 있습니다.',
+    verification: '프로그램 버전(v2.4.0), 외부 런타임 설치 안내 및 배포본의 라이선스 고지 위치를 확인할 수 있습니다.',
     cautions: 'Windows x64 배포본 실행에는 Microsoft Visual C++ v14 Redistributable(x64)이 필요합니다. 기본 8개 메뉴 화면은 WebView2 Evergreen을 사용하며, Tkinter 화면은 별도 기능 구성을 제공합니다.',
     buttonDisableReason: '정보 열람 전용 안내 화면이므로 비활성화되는 작업 버튼이 없습니다.',
   },

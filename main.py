@@ -1,10 +1,10 @@
-"""JY File Cleaner v2.3.0 — Main Entry Point.
+"""JY File Cleaner v2.4.0 — Main Entry Point.
 
 Developer: JYrun
 Supports modern pywebview Web UI (default) with automatic fallback to classic Tkinter GUI.
 Usage:
-    JY_File_Cleaner_v2.3.0.exe           # Default: launches modern pywebview WebView2 GUI
-    JY_File_Cleaner_v2.3.0.exe --classic # Fallback: launches classic Tkinter GUI
+    JY_File_Cleaner_v2.4.0.exe           # Default: launches modern pywebview WebView2 GUI
+    JY_File_Cleaner_v2.4.0.exe --classic # Fallback: launches classic Tkinter GUI
 """
 
 import ctypes

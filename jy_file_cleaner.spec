@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller specification for JY File Cleaner v2.3.0
+# PyInstaller specification for JY File Cleaner v2.4.0
 # Developer: JYrun
 
 from PyInstaller.utils.win32.versioninfo import (
@@ -12,18 +12,18 @@ from PyInstaller.utils.win32.versioninfo import (
     VSVersionInfo,
 )
 
-app_name = 'JY_File_Cleaner_v2.3.0'
+app_name = 'JY_File_Cleaner_v2.4.0'
 previous_config = 'JY_File_Cleaner_v2.0_Beta.exe.config'
 version_info = VSVersionInfo(
-    ffi=FixedFileInfo(filevers=(2, 3, 0, 0), prodvers=(2, 3, 0, 0),
+    ffi=FixedFileInfo(filevers=(2, 4, 0, 0), prodvers=(2, 4, 0, 0),
                       mask=0x3F, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
     kids=[
         StringFileInfo([StringTable('040904B0', [
             StringStruct('FileDescription', 'JY File Cleaner'),
-            StringStruct('FileVersion', '2.3.0'),
+            StringStruct('FileVersion', '2.4.0'),
             StringStruct('OriginalFilename', app_name + '.exe'),
             StringStruct('ProductName', 'JY File Cleaner'),
-            StringStruct('ProductVersion', '2.3.0'),
+            StringStruct('ProductVersion', '2.4.0'),
         ])]),
         VarFileInfo([VarStruct('Translation', [0x0409, 1200])]),
     ],

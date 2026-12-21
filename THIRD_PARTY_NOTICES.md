@@ -1,6 +1,6 @@
 # 제3자 소프트웨어 고지
 
-JY File Cleaner v2.4.0 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문의 조건을 따릅니다.
+JY File Cleaner v2.5.0 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문의 조건을 따릅니다.
 
 | 실제 동봉 구성 | 원문 위치와 출처 |
 | --- | --- |
@@ -13,7 +13,7 @@ JY File Cleaner v2.4.0 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문�
 | pywebview 6.2.1 · PYZ·JS·WebBrowserInterop DLL·Android JAR | [BSD 원문](licenses/pywebview-6.2.1/LICENSE). 동봉 domJSON 0.1.2의 헤더는 Copyright (c) 2013 Alex Zaslavsky이며 [업스트림 MIT 원문](licenses/domJSON/LICENSE.md)은 2014년 고지입니다. 두 고지를 함께 보존합니다. [pywebview wheel](https://pypi.org/project/pywebview/6.2.1/) · [domJSON 업스트림](https://github.com/azaslavsky/domJSON) |
 | pythonnet 3.2.1, clr-loader 0.3.1 · PYZ 및 CLR 브리지 DLL | pythonnet [LICENSE](licenses/pythonnet-3.2.1/LICENSE)·[AUTHORS](licenses/pythonnet-3.2.1/AUTHORS.md), [clr-loader LICENSE](licenses/clr_loader-0.3.1/LICENSE). [pythonnet wheel](https://pypi.org/project/pythonnet/3.2.1/) · [clr-loader wheel](https://pypi.org/project/clr-loader/0.3.1/) |
 | Pillow 12.3.0 Windows wheel · PIL 및 코덱 | [wheel 전체 LICENSE](licenses/pillow-12.3.0/LICENSE)에는 IJG·FreeType·Little CMS·OpenJPEG·libtiff·WebP·AVIF 등 구성의 고지가 있습니다. AVIF 인코더의 [libaom LICENSE](licenses/pillow-12.3.0/libaom-3.14.1/LICENSE)와 [PATENTS](licenses/pillow-12.3.0/libaom-3.14.1/PATENTS)도 동봉합니다. [Pillow wheel](https://pypi.org/project/Pillow/12.3.0/) · [Windows 빌드 선언](https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py) |
-| ttkbootstrap 2.2.7 및 Bootstrap Icons | [ttkbootstrap 원문](_internal/ttkbootstrap-2.2.7.dist-info/licenses/LICENSE) 및 [Bootstrap Icons 원문](_internal/ttkbootstrap/assets/icons/LICENSE). [ttkbootstrap wheel](https://pypi.org/project/ttkbootstrap/2.2.7/) |
+| ttkbootstrap 2.2.7 및 Bootstrap Icons | [ttkbootstrap 원문](licenses/ttkbootstrap-2.2.7/LICENSE) 및 [Bootstrap Icons 원문](licenses/ttkbootstrap-2.2.7/BOOTSTRAP-ICONS-LICENSE). [ttkbootstrap wheel](https://pypi.org/project/ttkbootstrap/2.2.7/) |
 | CFFI 2.1.1, pycparser 3.12, Bottle 0.13.4, proxy-tools 0.1.0 | [CFFI](licenses/cffi-2.1.1/LICENSE), [pycparser](licenses/pycparser-3.12/LICENSE), [Bottle](licenses/bottle-0.13.4/LICENSE), [proxy-tools BSD](licenses/proxy-tools-0.1.0/LICENSE.txt). proxy-tools의 별도 PyPI 라이선스 표기는 실제 코드에서 참조하는 원문과 다릅니다. [proxy-tools 소스 기준 원문](https://github.com/jtushman/proxy_tools/blob/ccd35a569b95bec271a59890780c7821756c548a/LICENSE.txt) |
 | packaging 26.3, tomli 2.5.0, defusedxml 0.7.1, typing_extensions 4.16.0 | packaging [LICENSE](licenses/packaging-26.3/LICENSE)·[APACHE](licenses/packaging-26.3/LICENSE.APACHE)·[BSD](licenses/packaging-26.3/LICENSE.BSD), [tomli](licenses/tomli-2.5.0/LICENSE), [defusedxml](licenses/defusedxml-0.7.1/LICENSE), [typing_extensions](licenses/typing_extensions-4.16.0/LICENSE). |
 | setuptools 84.0.0 및 PYZ의 backports.tarfile, jaraco.context·functools·text, more-itertools, packaging, wheel | [setuptools LICENSE](licenses/setuptools-84.0.0/LICENSE), [config NOTICE](licenses/setuptools-84.0.0/NOTICE), [검증기 NOTICE](licenses/setuptools-84.0.0/_validate_pyproject/NOTICE) 및 [실제 동봉 벤더 원문](licenses/setuptools-84.0.0/vendored/). [setuptools wheel](https://pypi.org/project/setuptools/84.0.0/) |
@@ -25,7 +25,7 @@ Portions of this software are copyright © The FreeType Project (www.freetype.or
 
 Windows CPython의 배포 조건과 런타임 설치 안내는 [DISTRIBUTION.md](DISTRIBUTION.md)에 있습니다.
 
-BUILD-24은 FINAL-10에서 검증한 pywebview의 `customize.js` 수정본을 사용합니다. MSHTML 전용 자산을 제외한 경우에도 창 설정이 브리지 초기화 뒤에 적용됩니다.
+UPDATE-04은 FINAL-10에서 검증한 pywebview의 `customize.js` 수정본을 사용합니다. MSHTML 전용 자산을 제외한 경우에도 창 설정이 브리지 초기화 뒤에 적용됩니다.
 
 ## English notice
 

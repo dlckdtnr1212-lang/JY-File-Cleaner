@@ -1,5 +1,5 @@
 /**
- * JY File Cleaner v2.4.0 — Frontend Application Logic
+ * JY File Cleaner v2.5.0 — Frontend Application Logic
  * Developer: JYrun
  */
 
@@ -189,8 +189,152 @@ function initPythonBridge() {
     });
 
   refreshDashboardSummary(languageReady);
+  if (!updateCheckScheduled) {
+    updateCheckScheduled = true;
+    Promise.resolve(languageReady).then(() => setTimeout(() => checkProgramUpdate(false), 350));
+  }
   if (document.getElementById('protected-folders').open) refreshProtectedFolders();
   if (document.getElementById('cleanup-history').open) loadCleanupHistory();
+}
+
+let updateCheckScheduled = false;
+let updateCheckStarted = false;
+let updateDownloading = false;
+let offeredUpdate = null;
+
+const updateMessages = {
+  target_exists: ['update_target_exists', '새 버전 폴더가 이미 있습니다. 기존 폴더를 보존했습니다. 폴더 내용을 확인한 뒤 공식 ZIP을 다른 전용 폴더에 풀어 사용할 수 있습니다.'],
+  incomplete: ['update_incomplete', '설치가 중단되었습니다. 기존 설치는 보존되며 미완성 폴더에는 실행 파일이 활성화되지 않습니다. 새 버전 전용 폴더를 확인하세요.'],
+  cleanup: ['update_cleanup', '임시 다운로드 폴더를 정리하지 못했습니다. 기존 폴더는 보존됩니다.'],
+  installed_cleanup: ['update_installed_cleanup', '새 버전을 별도 폴더에 설치했습니다. 임시 다운로드 폴더 정리에 실패했습니다. 작업을 마치고 정상 종료하면 새 버전이 열립니다.'],
+  current: ['update_current', '최신 정식 버전을 사용 중입니다.'],
+  checking: ['update_checking', '공식 GitHub에서 업데이트를 확인하는 중입니다.'],
+  downloading: ['update_downloading', '공식 ZIP을 내려받아 검증하는 중입니다.'],
+  prepared: ['update_prepared', '검증을 마쳤습니다. 승인하면 새 버전을 전용 폴더에 설치하고 기존 폴더를 보존합니다.'],
+  cancelled: ['update_cancelled', '업데이트를 취소했습니다.'],
+  waiting: ['update_waiting', '새 버전을 별도 폴더에 설치했습니다. 기존 폴더는 보존했습니다. 작업을 마치고 앱을 정상 종료하면 새 버전이 열립니다. 바로가기는 새 폴더의 JY_File_Cleaner.exe를 대상으로 직접 만드세요.'],
+  unavailable: ['update_unavailable', '업데이트를 확인하거나 준비할 수 없습니다. 기존 기능은 계속 사용할 수 있습니다.'],
+  invalid_release: ['update_invalid_release', '공식 정식 배포본 정보를 확인할 수 없습니다.'],
+  checksum: ['update_checksum', '공식 SHA-256을 확인할 수 없어 설치를 중단했습니다.'],
+  invalid_zip: ['update_invalid_zip', '배포 ZIP의 구성 또는 경로가 안전하지 않습니다.'],
+  invalid_product: ['update_invalid_product', '배포본의 제품 또는 버전 정보를 확인할 수 없습니다.'],
+  busy: ['update_busy', '이미 업데이트 작업이 진행 중입니다.'],
+  unsafe_path: ['update_unsafe_path', '설치 폴더가 공식 배포본과 일치하지 않아 교체할 수 없습니다. 사용자 파일은 별도 폴더에 보관하고, 공식 ZIP 전체를 새 전용 폴더에 압축 해제한 뒤 그곳에서 실행하세요.'],
+  space: ['update_space', '다운로드와 새 버전 설치에 필요한 여유 공간이 부족합니다.'],
+  worker: ['update_worker', '교체 프로세스가 준비 중이거나 시작되지 않았습니다. 상태 안내 없이 앱을 종료하지 마세요.'],
+  source: ['update_source', '설치는 압축을 풀어 실행한 공식 EXE에서 사용할 수 있습니다.'],
+};
+
+function programUpdateStatus(state) {
+  const [key, text] = updateMessages[state] || updateMessages.unavailable;
+  document.getElementById('update-status').textContent = uiText(key, text);
+}
+
+async function checkProgramUpdate(manual) {
+  const api = window.pywebview?.api;
+  const button = document.getElementById('update-check');
+  if (!api?.check_update || button.disabled || (!manual && updateCheckStarted)) return;
+  updateCheckStarted = true;
+  button.disabled = true;
+  if (manual) programUpdateStatus('checking');
+  try {
+    const update = await api.check_update();
+    if (update.state !== 'available') {
+      if (manual) programUpdateStatus(update.state);
+      return;
+    }
+    offeredUpdate = update;
+    document.getElementById('update-versions').textContent = uiText(
+      'update_versions', '현재 {current} · 최신 {latest}', update);
+    document.getElementById('update-notes').textContent =
+      update.notes || uiText('update_no_notes', '변경 사항이 제공되지 않았습니다.');
+    document.getElementById('update-prepare').disabled = !update.can_install;
+    document.getElementById('update-details').hidden = false;
+    document.getElementById('update-banner').hidden = false;
+    if (!update.can_install) programUpdateStatus('source');
+    else document.getElementById('update-status').textContent = '';
+  } catch {
+    if (manual) programUpdateStatus('unavailable');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function prepareProgramUpdate() {
+  if (!offeredUpdate?.can_install) return;
+  const button = document.getElementById('update-prepare');
+  button.disabled = true;
+  document.getElementById('update-check').disabled = true;
+  document.getElementById('update-later').textContent = uiText('update_cancel', '취소');
+  updateDownloading = true;
+  programUpdateStatus('downloading');
+  try {
+    const result = await pywebview.api.prepare_update(offeredUpdate.latest);
+    if (result.state === 'prepared') document.getElementById('update-install').hidden = false;
+    else {
+      document.getElementById('update-check').disabled = false;
+      button.disabled = false;
+    }
+    programUpdateStatus(result.state);
+  } catch {
+    programUpdateStatus('unavailable');
+    document.getElementById('update-check').disabled = false;
+    button.disabled = false;
+  } finally {
+    updateDownloading = false;
+    document.getElementById('update-later').textContent = uiText('update_later', '나중에');
+  }
+}
+
+async function deferProgramUpdate() {
+  try {
+    const result = await pywebview.api.cancel_update();
+    if (result.state === 'waiting') return;
+    if (result.state !== 'cancelled') {
+      programUpdateStatus(result.state);
+      return;
+    }
+    document.getElementById('update-details').hidden = true;
+    document.getElementById('update-install').hidden = true;
+    document.getElementById('update-banner').hidden = true;
+    if (!updateDownloading) document.getElementById('update-check').disabled = false;
+    document.getElementById('update-later').textContent = uiText('update_later', '나중에');
+    programUpdateStatus('cancelled');
+  } catch {
+    programUpdateStatus('unavailable');
+  }
+}
+
+async function queueProgramUpdate() {
+  const button = document.getElementById('update-install');
+  const later = document.getElementById('update-later');
+  button.disabled = true;
+  later.textContent = uiText('update_cancel', '취소');
+  try {
+    const result = await pywebview.api.queue_update();
+    programUpdateStatus(result.state);
+    if (result.state === 'waiting' || result.state === 'installed_cleanup') {
+      document.getElementById('update-folder').hidden = false;
+      later.hidden = true;
+      return;
+    }
+  } catch {
+    programUpdateStatus('unavailable');
+  }
+  document.getElementById('update-check').disabled = false;
+  document.getElementById('update-prepare').disabled = false;
+  button.hidden = true;
+  later.textContent = uiText('update_later', '나중에');
+  button.disabled = later.disabled = false;
+}
+
+async function openProgramUpdateFolder() {
+  try {
+    const result = await pywebview.api.open_update_folder();
+    if (result.state !== 'opened') programUpdateStatus(result.state);
+  } catch {
+    programUpdateStatus('unavailable');
+  }
 }
 
 function uiText(key, fallback, values) {
@@ -5339,7 +5483,7 @@ const MENU_HELP_DATA = {
       </ol>
     `,
     example: '안전 정리와 검토 대상의 구체적 차이나 OneDrive 클라우드 보호 정책의 작동 원리를 확인하고자 할 때 열람합니다.',
-    verification: '프로그램 버전(v2.4.0), 외부 런타임 설치 안내 및 배포본의 라이선스 고지 위치를 확인할 수 있습니다.',
+    verification: '프로그램 버전(v2.5.0), 외부 런타임 설치 안내 및 배포본의 라이선스 고지 위치를 확인할 수 있습니다.',
     cautions: 'Windows x64 배포본 실행에는 Microsoft Visual C++ v14 Redistributable(x64)이 필요합니다. 기본 8개 메뉴 화면은 WebView2 Evergreen을 사용하며, Tkinter 화면은 별도 기능 구성을 제공합니다.',
     buttonDisableReason: '정보 열람 전용 안내 화면이므로 비활성화되는 작업 버튼이 없습니다.',
   },

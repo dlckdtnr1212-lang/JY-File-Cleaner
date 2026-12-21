@@ -1,10 +1,10 @@
-"""JY File Cleaner v2.4.0 — Main Entry Point.
+"""JY File Cleaner v2.5.0 — Main Entry Point.
 
 Developer: JYrun
 Supports modern pywebview Web UI (default) with automatic fallback to classic Tkinter GUI.
 Usage:
-    JY_File_Cleaner_v2.4.0.exe           # Default: launches modern pywebview WebView2 GUI
-    JY_File_Cleaner_v2.4.0.exe --classic # Fallback: launches classic Tkinter GUI
+    JY_File_Cleaner.exe           # Default: launches modern pywebview WebView2 GUI
+    JY_File_Cleaner.exe --classic # Fallback: launches classic Tkinter GUI
 """
 
 import ctypes
@@ -276,6 +276,38 @@ def unblock_internal_assemblies() -> None:
 
 
 def run():
+    from jy_cleaner.updater import UpdateError, profile_instance, run_worker
+
+    if len(sys.argv) > 1 and sys.argv[1] in ("--update-worker", "--recover-update"):
+
+        try:
+            if sys.argv[1] == "--recover-update" and len(sys.argv) == 2:
+                run_worker()
+            else:
+                raise UpdateError("invalid_request")
+        except (OSError, ValueError, KeyError, UpdateError) as exc:
+            log_error("Update worker stopped", exc)
+            _, language, messages, _ = _language_state()
+            text = _ui_text(
+                messages, language, "update_worker_notice",
+                "업데이트 작업을 완료하지 못했습니다. 앱 창을 모두 닫은 뒤 보존된 업데이트 폴더와 시작 로그를 확인하세요.",
+            )
+            show_native_message_box("JY File Cleaner", text, buttons=0)
+            raise SystemExit(1) from exc
+        return
+
+    with profile_instance(wait=sys.argv[1:] == ["--after-update"]) as acquired:
+        if acquired:
+            run_gui()
+            return
+        _, language, messages, _ = _language_state()
+        text = _ui_text(messages, language, "update_instance_busy", "JY File Cleaner가 이미 실행 중입니다.")
+        show_native_message_box("JY File Cleaner", text, buttons=0)
+        raise SystemExit(1)
+
+
+def run_gui():
+    from jy_cleaner.updater import UpdateError
     log_startup(f"Starting application: argv={sys.argv}, frozen={getattr(sys, 'frozen', False)}")
 
     # If user explicitly requests classic Tkinter GUI
@@ -329,9 +361,8 @@ def run():
     try:
         from jy_cleaner.webview_ui import launch_webview_gui
         log_startup("Launching WebView2 GUI...")
-        launch_webview_gui()
+        launch_update = launch_webview_gui()
         log_startup("WebView2 GUI terminated normally.")
-        return
     except Exception as e:
         err_file = log_error("Failed to launch WebView2 GUI", e)
         log_startup(f"WebView2 GUI launch failed: {e}. Falling back to standard GUI.")
@@ -347,6 +378,13 @@ def run():
                                                    logPath=err_file), buttons=0)
         from jy_cleaner.gui import main
         main()
+        return
+
+    try:
+        if launch_update is not None:
+            launch_update()
+    except (OSError, ValueError, UpdateError) as exc:
+        log_error("Could not launch the verified update", exc)
 
 
 if __name__ == "__main__":

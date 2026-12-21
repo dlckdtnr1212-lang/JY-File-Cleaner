@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-ui-text="html_001">JY File Cleaner v2.4.0 — 올인원 Windows 파일 관리자</title>
+  <title data-ui-text="html_001">JY File Cleaner v2.5.0 — 올인원 Windows 파일 관리자</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -67,6 +67,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button class="btn btn-outline" id="update-banner" type="button" onclick="quickNav('about'); document.getElementById('update-check').focus()" data-ui-text="update_available" hidden>업데이트 있음</button>
         <button class="btn btn-outline" id="btn-header-help" onclick="openCurrentMenuHelp()"><!--ui:html_015-->ⓘ 사용 방법</button>
         <span class="policy-badge"><span aria-hidden="true">✓</span><!--ui:html_016--> 보호 정책 적용</span>
       </div>
@@ -1060,6 +1061,21 @@
           <p id="ui-language-scope" data-ui-text="language_scope">선택한 언어는 앱을 다시 시작하면 지원되는 화면에 적용됩니다.</p>
           <p id="ui-language-status" role="status"></p>
         </div>
+        <div class="card">
+          <div class="card-title" data-ui-text="update_title">프로그램 업데이트</div>
+          <button class="btn btn-outline" id="update-check" type="button" onclick="checkProgramUpdate(true)" data-ui-text="update_check">업데이트 확인</button>
+          <p id="update-status" role="status"></p>
+          <div id="update-details" hidden>
+            <p id="update-versions"></p>
+            <pre id="update-notes" class="update-notes" tabindex="0"></pre>
+            <div class="controls">
+              <button class="btn btn-primary" id="update-prepare" type="button" onclick="prepareProgramUpdate()" data-ui-text="update_prepare">다운로드 및 설치 준비</button>
+              <button class="btn btn-primary" id="update-install" type="button" onclick="queueProgramUpdate()" data-ui-text="update_install" hidden>새 버전 분리 설치 승인</button>
+              <button class="btn btn-outline" id="update-folder" type="button" onclick="openProgramUpdateFolder()" data-ui-text="update_folder" hidden>새 버전 폴더 열기</button>
+              <button class="btn btn-outline" id="update-later" type="button" onclick="deferProgramUpdate()" data-ui-text="update_later">나중에</button>
+            </div>
+          </div>
+        </div>
         <!-- 1. 핵심 안전 원칙 배너 -->
         <div class="card" style="border-left: 4px solid var(--safe); background: linear-gradient(to right, var(--safe-bg), var(--card-bg));">
           <div class="card-title" style="color: var(--safe); margin-bottom: 6px;"><!--ui:html_414-->🛡️ JY File Cleaner 3대 안전 설계 및 데이터 보호 원칙</div>
@@ -1163,7 +1179,7 @@
           <div class="card-title"><!--ui:html_475-->ℹ️ 프로그램 정보 및 라이선스 고지</div>
           <div style="font-size: 12px; color: var(--text-muted); line-height: 1.8;">
             <div><!--ui:html_476-->• 프로그램명: <strong>JY File Cleaner</strong></div>
-            <div><!--ui:html_477-->• 버전: <strong>v2.4.0</strong></div>
+            <div><!--ui:html_477-->• 버전: <strong>v2.5.0</strong></div>
             <div><!--ui:html_478-->• 개발자: <strong>JYrun</strong><!--ui:html_479--> (제작 표기: Developed by JYrun)</div>
             <div><!--ui:html_480-->• 공식 블로그: <strong>하늘구름그리고별</strong> (<a href="https://blog.naver.com/asdfgh1" onclick="event.preventDefault(); openExternalUrl('https://blog.naver.com/asdfgh1');" style="color: var(--primary); text-decoration: underline; cursor: pointer;">https://blog.naver.com/asdfgh1</a>)</div>
             <div style="margin-top: 8px; margin-bottom: 8px;">
@@ -1189,7 +1205,7 @@
         <span class="status-indicator" aria-hidden="true"></span>
         <span id="global-status-txt"><!--ui:html_489-->준비 완료</span>
       </div>
-      <div><!--ui:html_490-->개발자: JYrun | v2.4.0</div>
+      <div><!--ui:html_490-->개발자: JYrun | v2.5.0</div>
     </footer>
   </div>
 

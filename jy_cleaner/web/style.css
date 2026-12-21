@@ -1228,3 +1228,13 @@ html[lang="en"] .segment-item {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+#update-banner[hidden], #update-install[hidden] { display: none; }
+
+.update-notes {
+  max-height: 14rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-block: 8px;
+}

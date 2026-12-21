@@ -44,6 +44,7 @@ from main import (
     _web_index_path,
     _write_ui_language,
 )
+from .updater import UpdateError, UpdateSession
 
 try:
     import webview
@@ -1506,6 +1507,7 @@ class WebviewApi:
     def __init__(self):
         self._language_path, self._language, self._language_messages, self._language_issue = _language_state(_web_index_path())
         self._language_lock = threading.Lock()
+        self._update_session = UpdateSession()
 
         # 1. Cleaner state
         self._scan_thread: Optional[threading.Thread] = None
@@ -1638,6 +1640,30 @@ class WebviewApi:
     def get_ui_language(self) -> dict:
         messages = {key: entry[self._language] for key, entry in self._language_messages.items()}
         return {"language": self._language, "issue": self._language_issue, "messages": messages}
+
+    @staticmethod
+    def _update_result(action, *args):
+        try:
+            return action(*args)
+        except UpdateError as exc:
+            return {"state": str(exc)}
+        except OSError:
+            return {"state": "unavailable"}
+
+    def check_update(self) -> dict:
+        return self._update_result(self._update_session.check)
+
+    def prepare_update(self, version: str) -> dict:
+        return self._update_result(self._update_session.prepare, version)
+
+    def cancel_update(self) -> dict:
+        return self._update_result(self._update_session.cancel)
+
+    def queue_update(self) -> dict:
+        return self._update_result(self._update_session.handoff)
+
+    def open_update_folder(self) -> dict:
+        return self._update_result(self._update_session.open_folder)
 
     def save_ui_language(self, language: str) -> dict:
         if language not in _UI_LANGUAGES or self._language_issue:
@@ -4440,3 +4466,4 @@ def launch_webview_gui(debug: bool = False):
         min_size=(980, 640),
     )
     webview.start(gui="edgechromium", debug=debug, storage_path=cache_dir)
+    return api._update_session.launch_after_close

@@ -456,8 +456,6 @@ class Policy:
             raise SafetyError("선택한 검색 폴더 밖의 경로")
 
         for parent in (path, *path.parents):
-            if parent.name.lower() == ".test-work":
-                break
             if self.scanning and parent in self.location_cache:
                 break
             parent_st = st if parent == path and st is not None else parent.lstat()
@@ -490,8 +488,6 @@ class Policy:
         checked = []
         reason = ""
         for parent in (path, *path.parents):
-            if parent.name.lower() == ".test-work":
-                break
             if self.scanning and parent in self.context_cache:
                 reason = self.context_cache[parent]
                 break

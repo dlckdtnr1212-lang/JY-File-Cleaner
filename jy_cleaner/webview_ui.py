@@ -17,6 +17,7 @@ import errno
 import hashlib
 import functools
 import io
+import logging
 import ntpath
 import os
 from pathlib import Path
@@ -43,6 +44,7 @@ from main import (
     _read_ui_language,
     _web_index_path,
     _write_ui_language,
+    log_startup,
 )
 from .updater import UpdateError, UpdateSession
 
@@ -4440,6 +4442,19 @@ class WebviewApi:
         return False
 
 
+class _WebviewStartupLogHandler(logging.Handler):
+    def __init__(self, on_initialization_failure):
+        super().__init__(level=logging.ERROR)
+        self.on_initialization_failure = on_initialization_failure
+
+    def emit(self, record: logging.LogRecord) -> None:
+        log_startup(f"pywebview {record.levelname}: {self.format(record)}")
+        # This pywebview 6.2.1 callback may log failure before before_show runs.
+        if (record.module == "edgechromium" and record.funcName == "on_webview_ready"
+                and record.getMessage().startswith("WebView2 initialization failed with exception:")):
+            self.on_initialization_failure(record.getMessage())
+
+
 def launch_webview_gui(debug: bool = False):
     """Launch the pywebview modern GUI prototype loading web/index.html."""
     if not WEBVIEW_AVAILABLE:
@@ -4454,16 +4469,90 @@ def launch_webview_gui(debug: bool = False):
     cache_dir = os.path.join(local_app_data, "JY_File_Cleaner", "webview_cache")
     try:
         os.makedirs(cache_dir, exist_ok=True)
-    except Exception:
+    except Exception as exc:
+        log_startup(f"WebView2 user data directory creation failed: {cache_dir}: {exc}")
         cache_dir = None
+
+    html_exists = html_path.exists()
+    assets = ", ".join(
+        f"{name}={'present' if os.path.isfile(html_path.with_name(name)) else 'missing'}"
+        for name in ("app.js", "style.css", "languages.json")
+    )
+    log_startup(
+        f"WebView2 startup: html={html_path}, exists={html_exists}, {assets}, "
+        f"requested_user_data={cache_dir}"
+    )
 
     window = webview.create_window(
         title=f"JY File Cleaner v{__version__} — {title} (by JYrun)",
-        url=str(html_path) if html_path.exists() else None,
+        url=str(html_path) if html_exists else None,
         js_api=api,
         width=1280,
         height=850,
         min_size=(980, 640),
     )
-    webview.start(gui="edgechromium", debug=debug, storage_path=cache_dir)
+    window.events.shown += lambda: log_startup("WebView2 window shown.")
+    window.events.loaded += lambda: log_startup("pywebview loaded event received.")
+    startup_error = None
+    initialized = False
+    schedule_close = None
+
+    def on_initialization_failure(message):
+        nonlocal startup_error
+        if initialized or startup_error is not None:
+            return
+        startup_error = RuntimeError(message)
+        if schedule_close is not None:
+            schedule_close()
+
+    def watch_native_startup():
+        nonlocal initialized, schedule_close
+        from System import Action
+
+        form = window.native
+
+        # Queue the close so it runs outside both the WebView2 callback and WinForms setup.
+        def close_after_setup():
+            form.BeginInvoke(Action(form.Close))
+
+        schedule_close = close_after_setup
+        if startup_error is not None:
+            schedule_close()
+            return
+
+        def on_process_failed(_sender, args):
+            log_startup(f"WebView2 process failure: {args.ProcessFailedKind}")
+
+        def monitor_process(core):
+            nonlocal initialized
+            if not initialized:
+                initialized = True
+                core.ProcessFailed += on_process_failed
+
+        def on_initialized(sender, args):
+            if args.IsSuccess:
+                monitor_process(sender.CoreWebView2)
+
+        form.webview.CoreWebView2InitializationCompleted += on_initialized
+        if form.webview.CoreWebView2 is not None:
+            monitor_process(form.webview.CoreWebView2)
+
+    window.events.before_show += watch_native_startup
+    logger = logging.getLogger("pywebview")
+    handler = _WebviewStartupLogHandler(on_initialization_failure)
+    original_level = logger.level
+    if logger.getEffectiveLevel() > logging.ERROR:
+        logger.setLevel(logging.ERROR)
+    logger.addHandler(handler)
+    try:
+        webview.start(gui="edgechromium", debug=debug, storage_path=cache_dir)
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(original_level)
+        log_startup(
+            f"WebView2 loop ended: shown={window.events.shown.is_set()}, "
+            f"loaded={window.events.loaded.is_set()}"
+        )
+    if startup_error is not None:
+        raise startup_error
     return api._update_session.launch_after_close

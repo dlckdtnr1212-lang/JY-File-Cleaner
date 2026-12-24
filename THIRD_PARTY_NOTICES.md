@@ -1,6 +1,6 @@
 # 제3자 소프트웨어 고지
 
-JY File Cleaner v2.5.0 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문의 조건을 따릅니다.
+JY File Cleaner v2.5.1 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문의 조건을 따릅니다.
 
 | 실제 동봉 구성 | 원문 위치와 출처 |
 | --- | --- |
@@ -25,8 +25,8 @@ Portions of this software are copyright © The FreeType Project (www.freetype.or
 
 Windows CPython의 배포 조건과 런타임 설치 안내는 [DISTRIBUTION.md](DISTRIBUTION.md)에 있습니다.
 
-UPDATE-04은 FINAL-10에서 검증한 pywebview의 `customize.js` 수정본을 사용합니다. MSHTML 전용 자산을 제외한 경우에도 창 설정이 브리지 초기화 뒤에 적용됩니다.
+이 배포본은 pywebview의 `customize.js` 수정본을 사용합니다. MSHTML 전용 자산을 제외한 경우에도 창 설정이 브리지 초기화 뒤에 적용됩니다.
 
 ## English notice
 
-This bilingual candidate retains the original third-party license and notice files. The component list above identifies bundled packages and separately installed runtimes. Refer to [distribution instructions](DISTRIBUTION.md) and the [bundled Windows CPython license](licenses/CPython-3.14.7/LICENSE.txt) for the applicable conditions.
+This distribution retains the original third-party license and notice files. The component list above identifies bundled packages and separately installed runtimes. Refer to [distribution instructions](DISTRIBUTION.md) and the [bundled Windows CPython license](licenses/CPython-3.14.7/LICENSE.txt) for the applicable conditions.

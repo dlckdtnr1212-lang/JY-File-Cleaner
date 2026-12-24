@@ -1,6 +1,5 @@
-# JY File Cleaner v2.5.0 실행 및 배포 안내
+# JY File Cleaner v2.5.1 실행 및 배포 안내
 
-**v2.5.0 배포 안내**
 Copyright (c) 2026 JYrun. 무료 개인·업무용.
 
 ## 실행 전 설치
@@ -13,7 +12,7 @@ Copyright (c) 2026 JYrun. 무료 개인·업무용.
 
 Windows CPython 바이너리에 링크된 Microsoft Distributable Code에는 추가 조건이 적용됩니다. Microsoft의 저작권·상표·특허 고지를 유지해야 합니다. Microsoft가 제품을 제공하거나 승인한 것으로 보이게 하는 표시, Microsoft가 지원하는 플랫폼 범위를 벗어난 배포, 악성·기만·불법 프로그램에 포함하는 행위가 제한됩니다.
 
-공개 배포 전에 배포 주체가 적용되는 Microsoft 약관과 권리 근거를 확정하고, 외부 최종 사용자와 재배포자가 Microsoft의 요구 수준 이상으로 코드를 보호하는 조건에 동의하도록 해야 합니다. v2.0 RELEASE-20에서 적용한 공개 고지와 재배포 조건을 유지합니다. [동봉 Windows CPython 원문](licenses/CPython-3.14.7/LICENSE.txt) · [Microsoft 재배포 조건](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) · [구성별 고지](THIRD_PARTY_NOTICES.md)
+공개 배포 전에 배포 주체가 적용되는 Microsoft 약관과 권리 근거를 확정하고, 외부 최종 사용자와 재배포자가 Microsoft의 요구 수준 이상으로 코드를 보호하는 조건에 동의하도록 해야 합니다. 기존 공개 고지와 재배포 조건을 유지합니다. [동봉 Windows CPython 원문](licenses/CPython-3.14.7/LICENSE.txt) · [Microsoft 재배포 조건](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) · [구성별 고지](THIRD_PARTY_NOTICES.md)
 
 ## 시험 환경
 
@@ -29,7 +28,7 @@ Windows x64 requires the Microsoft Visual C++ v14 Redistributable (x64) for both
 
 Korean is the default. Select English in **Help & Safety** or in the Tkinter language control, save and restart. File and folder names, historical records, and Windows text may appear in their original language.
 
-The bundled Windows CPython license includes conditions for Microsoft Distributable Code. Preserve the original notices and apply the existing downstream protection conditions for permitted redistribution. See the [bundled license](licenses/CPython-3.14.7/LICENSE.txt) and [third-party notices](THIRD_PARTY_NOTICES.md) for the applicable terms. Windows 11 and separate PCs without preinstalled runtime components are outside this candidate's device test coverage.
+The bundled Windows CPython license includes conditions for Microsoft Distributable Code. Preserve the original notices and apply the existing downstream protection conditions for permitted redistribution. See the [bundled license](licenses/CPython-3.14.7/LICENSE.txt) and [third-party notices](THIRD_PARTY_NOTICES.md) for the applicable terms. Windows 11 and separate PCs without preinstalled runtime components are outside this release's device test coverage.
 
 ## 업데이트 / Updates
 
@@ -37,10 +36,10 @@ WebView2 화면은 시작을 지연시키지 않고 GitHub의 최신 정식 버�
 
 새 버전은 기존 설치 옆 새 전용 폴더에 풀립니다. 기존 설치 폴더를 보존합니다. 작업을 마치고 기존 앱을 정상 종료하면 새 버전이 실행됩니다. 같은 Windows 프로필의 언어·이력·보호 폴더·즐겨찾기는 승계됩니다. 새 폴더의 `JY_File_Cleaner.exe`로 바로가기를 직접 만드세요.
 
-v2.4.0 이하를 먼저 종료한 후 v2.5.0을 실행하세요. 이전 버전에는 새 프로필 동시 실행 차단 장치가 없습니다. 이전 버전에서 처음 전환할 때는 공식 ZIP 전체를 새 폴더에 직접 푸세요. 자동 업데이트는 WebView2에서 제공하며, Tkinter(`--classic`)는 업데이트를 지원하지 않습니다.
+v2.5.0 WebView2 화면이 정상적으로 열리는 사용자는 앱에서 업데이트할 수 있습니다. 백지 화면이 나타나거나 Tkinter 또는 구버전을 사용 중이라면 기존 앱을 종료한 뒤 공식 v2.5.1 ZIP 전체를 새 전용 폴더에 풀어 실행하세요.
 
 The WebView2 app automatically checks GitHub for a newer stable release without blocking startup. You can also check manually in **Help & Safety**. The app downloads the official ZIP and validates its SHA-256 and package structure. Installation requires approval.
 
 The new version is extracted into its own folder beside the current installation. The app preserves the existing folder. Finish your work and close it normally to start the new version. The Windows profile keeps your language, history, protected folders and favorites. Create a new shortcut to `JY_File_Cleaner.exe` in the new folder.
 
-Close v2.4.0 or earlier before starting v2.5.0. Those versions lack the new shared-profile launch guard. Extract the full v2.5.0 ZIP yourself when upgrading from an older version. Automatic updates are available in WebView2. The Tkinter interface (`--classic`) does not support updates.
+If the v2.5.0 WebView2 interface opens normally, update from within the app. If you see a blank window, use Tkinter, or run an older version, close the current app and extract the official v2.5.1 ZIP into a new folder.

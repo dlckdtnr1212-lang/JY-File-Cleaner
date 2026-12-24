@@ -1,6 +1,8 @@
 # JY File Cleaner
 
-[Download v2.5.0 for Windows](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.0/JY_File_Cleaner_v2.5.0.zip) · [한국어](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/blob/main/README.ko.md) · [Release notes](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/tag/v2.5.0) · [Official blog](https://blog.naver.com/asdfgh1)
+[Download v2.5.1 for Windows](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.1/JY_File_Cleaner_v2.5.1.zip) · [한국어](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/blob/main/README.ko.md) · [Release notes](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/tag/v2.5.1) · [Official blog](https://blog.naver.com/asdfgh1)
+
+**v2.5.1 maintenance update.** When WebView2 reports a startup failure, the app displays the error log path and lets you open the classic Tkinter interface or exit. This recovery was verified on Windows 10. Testing on a Windows 11 device remains pending, and the cause of the reported blank window is still unknown.
 
 See what takes up space, find duplicate files and similar photos, and tidy up Downloads. Review proposed changes before you approve them, and keep folders you want to protect out of cleanup.
 
@@ -60,11 +62,11 @@ Register folders you want to keep out of cleanup. Use **Quick access** to return
 
 ## Update to a new version
 
-v2.5.0 strengthens protection for projects, their parent folders, and linked folders. **If you use v2.4.0 or earlier, close it, download v2.5.0, and extract it to a new folder before running it.**
+If the **v2.5.0 WebView2 interface opens normally**, use **Help & Safety → Check for updates** or accept the update when it is offered. The app verifies the official ZIP and installs it in a separate folder with your approval. Finish your work and close the current app normally to start the new version.
 
-The WebView2 interface checks for stable updates automatically. You can also select **Help & Safety → Check for updates**. The app verifies the official ZIP before installing with your approval. The new version goes into a separate folder and your old folder stays in place. Close the running app normally to start the new version. Language settings, history, protected folders, and favorites carry over under the same Windows profile. Create a new shortcut to `JY_File_Cleaner.exe` in the new folder.
+If you see a blank window, use Tkinter, or run an older version, **close the old app, download the v2.5.1 ZIP, and extract it to a new folder**. Run `JY_File_Cleaner.exe` beside `_internal`. With either update method, language settings, history, protected folders, and favorites carry over under the same Windows profile. Create a shortcut to the executable in the new folder.
 
-Use `--classic` for the classic Tkinter interface. Updates require the WebView2 interface.
+Use `--classic` to open Tkinter directly.
 
 ![Update installation approval](images/v2.5.0/en/11-update-approval.png)
 
@@ -72,7 +74,7 @@ Use `--classic` for the classic Tkinter interface. Updates require the WebView2 
 
 ## Download verification and licenses
 
-The v2.5.0 ZIP is **26,961,486 bytes**. Compare its SHA-256 with the [official checksum file](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.0/SHA256_CHECKSUMS.txt).
+The ZIP is **26,963,324 bytes**. Compare the SHA-256 of `JY_File_Cleaner_v2.5.1.zip` with the [official checksum file](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.1/SHA256_CHECKSUMS.txt).
 
 Copyright © 2026 JYrun. Third-party components keep their own licenses. See the [distribution terms](DISTRIBUTION.md), [third-party notices](THIRD_PARTY_NOTICES.md), and [CPython license and Windows redistribution terms](licenses/CPython-3.14.7/LICENSE.txt).
 

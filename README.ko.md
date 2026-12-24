@@ -1,6 +1,8 @@
 # JY File Cleaner
 
-[Windows용 v2.5.0 다운로드](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.0/JY_File_Cleaner_v2.5.0.zip) · [English](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/blob/main/README.md) · [릴리스 안내](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/tag/v2.5.0) · [공식 블로그](https://blog.naver.com/asdfgh1)
+[Windows용 v2.5.1 다운로드](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.1/JY_File_Cleaner_v2.5.1.zip) · [English](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/blob/main/README.md) · [릴리스 안내](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/tag/v2.5.1) · [공식 블로그](https://blog.naver.com/asdfgh1)
+
+**v2.5.1 긴급 유지보수 업데이트.** WebView2가 시작 오류를 보고하면 앱이 오류 로그 경로를 표시하고 Tkinter 기본 화면을 열거나 앱을 종료할 수 있게 안내합니다. 이 복구 동작은 Windows 10에서 확인했습니다. Windows 11 실기 검증은 남아 있으며, 제보된 백지 화면의 원인은 아직 확인되지 않았습니다.
 
 어떤 파일이 저장 공간을 차지하는지 확인하고, 중복 파일과 비슷한 사진을 찾아보세요. 다운로드 폴더를 정리하거나 파일을 한곳에 모을 때는 변경 내용을 미리 보고 승인할 수 있습니다. 정리 대상에서 빼고 싶은 폴더는 보호 폴더로 등록하세요.
 
@@ -60,11 +62,11 @@ Developed by JYrun. 개인과 업무용으로 무료로 사용할 수 있습니�
 
 ## 새 버전으로 업데이트하기
 
-v2.5.0은 프로젝트, 상위 경로, 연결 폴더에 대한 보호를 강화했습니다. **v2.4.0 이하를 사용 중이라면 기존 앱을 종료하고, v2.5.0 ZIP을 새 폴더에 풀어 실행하세요.**
+**v2.5.0의 WebView2 화면이 정상적으로 열리면** 자동 업데이트 안내를 따르거나 **설명서 및 안전 정보 → 업데이트 확인**을 선택하세요. 앱은 공식 ZIP을 검증하고 승인 후 새 폴더에 설치합니다. 작업을 마치고 기존 앱을 정상 종료하면 새 버전이 열립니다.
 
-WebView2 화면은 최신 정식 버전을 자동으로 확인합니다. **설명서 및 안전 정보 → 업데이트 확인**에서 직접 확인할 수도 있습니다. 앱은 공식 ZIP을 검증하고 승인받은 뒤 새 버전을 별도 폴더에 설치합니다. 작업을 마치고 기존 앱을 정상 종료하면 새 버전이 열립니다. 기존 폴더는 보존되고 같은 Windows 프로필의 언어·이력·보호 폴더·즐겨찾기가 이어집니다. 새 폴더의 `JY_File_Cleaner.exe`로 바로가기를 다시 만드세요.
+백지 화면이 나타나거나 Tkinter 또는 구버전을 사용 중이라면 **기존 앱을 종료하고 v2.5.1 ZIP 전체를 새 폴더에 풀어** `_internal` 옆의 `JY_File_Cleaner.exe`를 실행하세요. 두 방식 모두 같은 Windows 프로필의 언어·이력·보호 폴더·즐겨찾기가 이어집니다. 새 폴더의 실행 파일로 바로가기를 다시 만드세요.
 
-`--classic`으로 Tkinter 기본 화면을 열 수 있습니다. 업데이트 기능은 WebView2 화면에서 제공됩니다.
+`--classic`으로 Tkinter 기본 화면을 바로 열 수 있습니다.
 
 ![새 버전 설치 승인 안내](images/v2.5.0/ko/11-update-approval.png)
 
@@ -72,7 +74,7 @@ WebView2 화면은 최신 정식 버전을 자동으로 확인합니다. **설�
 
 ## 다운로드 확인과 라이선스
 
-v2.5.0 ZIP은 **26,961,486바이트**입니다. 파일의 SHA-256을 [공식 체크섬](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.0/SHA256_CHECKSUMS.txt)과 비교할 수 있습니다.
+ZIP은 **26,963,324바이트**입니다. `JY_File_Cleaner_v2.5.1.zip`의 SHA-256을 [공식 체크섬](https://github.com/dlckdtnr1212-lang/JY-File-Cleaner/releases/download/v2.5.1/SHA256_CHECKSUMS.txt)과 비교할 수 있습니다.
 
 Copyright © 2026 JYrun. 제3자 구성품에는 각각의 라이선스가 적용됩니다. [배포 조건](DISTRIBUTION.md), [제3자 소프트웨어 고지](THIRD_PARTY_NOTICES.md), [CPython 라이선스 및 Windows 재배포 조건](licenses/CPython-3.14.7/LICENSE.txt)을 확인하세요.
 

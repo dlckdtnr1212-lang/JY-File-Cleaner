@@ -1,4 +1,4 @@
-"""JY File Cleaner v2.5.0 — Main Entry Point.
+"""JY File Cleaner v2.5.1 — Main Entry Point.
 
 Developer: JYrun
 Supports modern pywebview Web UI (default) with automatic fallback to classic Tkinter GUI.
@@ -365,19 +365,27 @@ def run_gui():
         log_startup("WebView2 GUI terminated normally.")
     except Exception as e:
         err_file = log_error("Failed to launch WebView2 GUI", e)
-        log_startup(f"WebView2 GUI launch failed: {e}. Falling back to standard GUI.")
+        log_startup(f"WebView2 GUI launch failed: {e}. Offering classic GUI.")
 
         _, language, messages, _ = _language_state()
         warn_title = f"JY File Cleaner v{__version__} — " + _ui_text(messages, language, "startup_launch_notice", "실행 안내")
         warn_msg = (
             "최신 웹 인터페이스를 시작할 수 없습니다.\n\n"
             "상세 내용은 로그 파일에 저장되었습니다:\n{logPath}\n\n"
-            "기본 레거시 GUI(Tkinter)로 전환하여 계속 실행합니다."
+            "기본 화면(Tkinter)으로 계속 실행하시겠습니까?\n"
+            "[아니오]를 선택하면 프로그램을 종료합니다."
         )
-        show_native_message_box(warn_title, _ui_text(messages, language, "startup_launch_failed", warn_msg,
-                                                   logPath=err_file), buttons=0)
-        from jy_cleaner.gui import main
-        main()
+        choice = show_native_message_box(
+            warn_title,
+            _ui_text(messages, language, "startup_launch_failed", warn_msg, logPath=err_file),
+            buttons=4,
+        )
+        if choice == 6:  # IDYES
+            log_startup("User chose classic GUI after WebView2 launch failed.")
+            from jy_cleaner.gui import main
+            main()
+        else:
+            log_startup("User opted to exit after WebView2 launch failed.")
         return
 
     try:

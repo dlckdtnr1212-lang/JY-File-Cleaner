@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-ui-text="html_001">JY File Cleaner v2.5.1 — 올인원 Windows 파일 관리자</title>
+  <title data-ui-text="html_001">JY File Cleaner v2.6.0 — 올인원 Windows 파일 관리자</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -47,6 +47,10 @@
       <li><button data-ui-title="html_011" type="button" title="백업·폴더 비교" class="nav-item" onclick="switchNav('diff', this)">
         <span class="nav-icon" aria-hidden="true">&#x21C4;</span>
         <span data-ui-text="nav_diff">백업·폴더 비교</span>
+      </button></li>
+      <li><button type="button" title="PDF·문서 도구" class="nav-item" onclick="switchNav('pdf', this)">
+        <span class="nav-icon" aria-hidden="true">&#x25A4;</span>
+        <span data-ui-text="nav_pdf">PDF·문서 도구</span>
       </button></li>
       <li><button data-ui-title="html_012" type="button" title="설명서 & 정보" class="nav-item" onclick="switchNav('about', this)">
         <span class="nav-icon" aria-hidden="true">&#x24D8;</span>
@@ -119,6 +123,13 @@
             <button class="btn btn-outline" onclick="quickNav('photos')"><!--ui:html_021-->🖼️ 유사/연사 사진 탐색</button>
             <button class="btn btn-outline" onclick="quickNav('tools')"><!--ui:html_022-->🛠️ 파일명 일괄 변경</button>
           </div>
+          <details id="dashboard-expanded">
+            <summary><span data-ui-text="guide_expanded">문서·사진·파일 도구 찾아보기</span></summary>
+            <p><strong><span data-ui-text="nav_pdf">PDF·문서 도구</span></strong> <span data-ui-text="pdf_merge">PDF 합치기</span>, <span data-ui-text="pdf_rotate">PDF 페이지 회전</span>, <span data-ui-text="pdf_split">PDF 나누기</span>, <span data-ui-text="pdf_edit">PDF 페이지 추출·삭제</span>, <span data-ui-text="pdf_photo_title">사진을 PDF로 변환</span>, <span data-ui-text="pdf_reorder">PDF 페이지 순서 변경</span>, <span data-ui-text="pdf_compress">PDF 무손실 용량 줄이기</span>, <span data-ui-text="pdf_render">PDF를 JPG·PNG로 변환</span>, <span data-ui-text="pdf_password">PDF 비밀번호 설정·제거</span>, <span data-ui-text="pdf_text">PDF 텍스트 추출</span></p>
+            <p><strong><span data-ui-text="guide_photo">사진·이미지 도구</span></strong> <span data-ui-text="stitch_title">사진 이어 붙이기</span>, <span data-ui-text="target_title">이미지 목표 용량 맞추기</span>, <span data-ui-text="privacy_title">사진 개인정보 메타데이터 제거</span>, <span data-ui-text="photo_rotate_title">사진 일괄 회전</span>, <span data-ui-text="photo_crop_title">사진 일괄 자르기</span>, <span data-ui-text="photo_watermark_title">사진 일괄 워터마크</span></p>
+            <p><strong><span data-ui-text="guide_file">파일 편의 도구</span></strong> <span data-ui-text="encoding_title">텍스트 인코딩 변환</span>, <span data-ui-text="health_title">손상 파일 탐색</span>, <span data-ui-text="backup_title">프로젝트 수동 백업</span></p>
+            <p><strong><span data-ui-text="guide_other">검색·유사 사진·폴더 비교</span></strong> <span data-ui-text="guide_search_transfer">검색 결과를 도구로 전달</span>, <span data-ui-text="guide_rotated_photos">회전 유사 사진 탐색</span>, <span data-ui-text="guide_zip_compare">ZIP·폴더 내용 비교</span></p>
+          </details>
         </div>
 
         <div class="card">
@@ -461,6 +472,45 @@
           </form>
           <p id="file-search-status" role="status"></p>
           <ul id="file-search-errors" hidden></ul>
+          <div class="control-bar" id="search-tool-transfer" hidden>
+            <label for="search-tool-target" data-ui-text="search_tool_to">선택 파일 전달</label>
+            <select id="search-tool-target" class="select-box">
+              <option value="pdf" data-ui-text="pdf_merge">PDF 합치기</option>
+              <option value="pdf-rotate" data-ui-text="pdf_rotate">PDF 페이지 회전</option>
+              <option value="pdf-split" data-ui-text="pdf_split">PDF 나누기</option>
+              <option value="pdf-edit" data-ui-text="pdf_edit">PDF 페이지 추출·삭제</option>
+              <option value="pdf-reorder" data-ui-text="pdf_reorder">PDF 페이지 순서 변경</option>
+              <option value="pdf-compress" data-ui-text="pdf_compress">PDF 무손실 용량 줄이기</option>
+              <option value="pdf-render" data-ui-text="pdf_render">PDF를 JPG·PNG로 변환</option>
+              <option value="pdf-password" data-ui-text="pdf_password">PDF 비밀번호 설정·제거</option>
+              <option value="pdf-text" data-ui-text="pdf_text">PDF 텍스트 추출</option>
+              <option value="text-encoding" data-ui-text="encoding_title">텍스트 인코딩 변환</option>
+              <option value="file-health" data-ui-text="health_title">손상 파일 탐색</option>
+              <option value="pdf-photo" data-ui-text="pdf_photo_title">사진을 PDF로 변환</option>
+              <option value="stitch" data-ui-text="stitch_title">사진 이어 붙이기</option>
+              <option value="target" data-ui-text="target_title">이미지 목표 용량 맞추기</option>
+              <option value="privacy" data-ui-text="privacy_title">사진 개인정보 메타데이터 제거</option>
+              <option value="photo-rotate" data-ui-text="photo_rotate_title">사진 일괄 회전</option>
+              <option value="photo-crop" data-ui-text="photo_crop_title">사진 일괄 자르기</option>
+              <option value="photo-watermark" data-ui-text="photo_watermark_title">사진 일괄 워터마크</option>
+            </select>
+            <button class="btn btn-outline btn-sm" type="button" id="search-tool-send"
+                    onclick="confirmSearchToolTransfer()" data-ui-text="search_tool_review" disabled>전달 확인…</button>
+            <span id="search-tool-selected" aria-live="polite"></span>
+            <button class="btn btn-outline btn-sm" type="button" id="search-tool-clear"
+                    onclick="clearSearchToolSelection()" data-ui-text="search_tool_clear" disabled>선택 해제</button>
+          </div>
+          <dialog id="search-tool-confirm" aria-labelledby="search-tool-dialog-title">
+            <form method="dialog">
+              <h2 id="search-tool-dialog-title" data-ui-text="search_tool_to">선택 파일 전달</h2>
+              <p id="search-tool-dialog-note"></p>
+              <div class="control-bar">
+                <button class="btn btn-outline" value="cancel" data-ui-text="pdf_cancel" autofocus>취소</button>
+                <button class="btn btn-outline" id="search-tool-add" value="add" data-ui-text="search_tool_add">기존 목록에 추가</button>
+                <button class="btn btn-primary" id="search-tool-replace" value="replace">전달</button>
+              </div>
+            </form>
+          </dialog>
           <div class="control-bar">
             <button type="button" class="btn btn-outline btn-sm" id="file-search-prev" disabled><!--ui:html_058-->이전 페이지</button>
             <button type="button" class="btn btn-outline btn-sm" id="file-search-next" disabled><!--ui:html_059-->다음 페이지</button>
@@ -722,6 +772,10 @@
               <option value="8"><!--ui:html_290-->비슷한 구도 (해밍거리 8 이하 · 완화 기준)</option>
             </select>
           </div>
+          <label for="photo-include-rotations">
+            <input type="checkbox" id="photo-include-rotations" autocomplete="off">
+            <span data-ui-text="photo_rotation_option">회전 사진 포함</span>
+          </label>
           <button class="btn btn-primary" id="btn-photo-scan" onclick="scanSimilarPhotosAction()"><!--ui:html_291-->🖼️ 유사 사진 탐색</button>
           <button class="btn btn-danger" id="btn-photo-cancel" onclick="cancelSimilarPhotosAction()" style="display: none;" disabled><!--ui:html_069-->⏹️ 취소</button>
         </div>
@@ -729,7 +783,7 @@
           <div>💡 <strong><!--ui:html_292-->유사 사진 vs SHA-256 완전 중복 비교 안내:</strong></div>
           <div><!--ui:html_293-->• 유사 동영상 탐색은 지원하지 않습니다. 동영상은 용량 통계·다운로드 분류·완전 중복 파일 탐색에서 확인할 수 있습니다.</div>
           <div>• <strong><!--ui:html_294-->완전 중복 파일 탐색:</strong><!--ui:html_295--> 파일 내용(SHA-256 해시)이 100% 동일한 완전 일치 사본을 탐색합니다.</div>
-          <div>• <strong><!--ui:html_296-->시각적 유사 사진 탐색 (dHash):</strong><!--ui:html_297--> 픽셀 단위 단순 일치율이 아닌 사진의 명암 패턴 차이(해밍거리)를 비교합니다. 크기·압축률·색감이 달라도 구도가 같은 사진을 찾아내며, 차이값이 작을수록 더욱 일치합니다. (회전·대폭 크롭 제외, 삭제 전 대조 권장)</div>
+          <div>• <strong><!--ui:html_296-->시각적 유사 사진 탐색 (dHash):</strong><!--ui:html_297--> 사진의 명암 패턴 차이(해밍거리)를 비교합니다. 90° 단위로 회전한 사진은 옵션을 켜면 비교합니다. 정리하기 전에 사진을 직접 대조하세요.</div>
         </div>
 
         <!-- Similar Photos Realtime Progress Card -->
@@ -768,13 +822,308 @@
       </section>
 
       <!-- ======================================================== -->
-      <!-- VIEW 6: 파일 편의 도구                                    -->
+      <!-- PDF·문서 도구 -->
       <!-- ======================================================== -->
+      <section class="view-panel" id="view-pdf">
+        <div class="card" id="pdf-merge-card">
+          <h2 class="card-title" data-ui-text="pdf_merge">PDF 합치기</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_scope">일반 PDF를 목록 순서대로 합칩니다. 원본은 유지하며 결과에서 링크와 주석은 제외합니다.</p>
+          <div class="control-bar">
+            <button type="button" id="pdf-add" class="btn btn-outline" onclick="choosePdfMergePaths(false)" data-ui-text="pdf_add">PDF 파일 추가…</button>
+          </div>
+          <ol id="pdf-inputs" class="pdf-merge-list" data-ui-aria-label="pdf_inputs" aria-label="합치기 순서"></ol>
+          <div class="control-bar">
+            <input id="pdf-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-save" class="btn btn-outline" onclick="choosePdfMergePaths(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+          </div>
+          <div class="control-bar">
+            <button type="button" id="pdf-start" class="btn btn-primary" onclick="startPdfMerge()" data-ui-text="pdf_merge" disabled>PDF 합치기</button>
+          </div>
+          <div id="pdf-job-controls">
+            <button type="button" id="pdf-cancel" class="btn btn-outline" onclick="cancelPdfMerge()" data-ui-text="pdf_cancel" hidden>취소</button>
+            <progress id="pdf-progress" class="pdf-merge-progress" data-ui-aria-label="pdf_progress_label" aria-label="PDF 작업 진행률" hidden></progress>
+            <p id="pdf-status" class="pdf-merge-note" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="card" id="pdf-rotate-card">
+          <h2 class="card-title" data-ui-text="pdf_rotate">PDF 페이지 회전</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_rotate_scope">선택한 페이지를 현재 방향에서 시계 방향으로 회전합니다. 원본은 유지하며 결과에서 링크와 주석은 제외합니다.</p>
+          <div class="control-bar">
+            <input id="pdf-rotate-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_rotate_source" aria-label="회전할 PDF">
+            <button type="button" id="pdf-rotate-open" class="btn btn-outline" onclick="choosePdfRotationPath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <select id="pdf-rotate-scope" class="select-box" onchange="renderPdfRotationControls()" data-ui-aria-label="pdf_rotate_page_scope" aria-label="회전할 페이지 범위">
+              <option value="all" data-ui-text="pdf_rotate_all">전체 페이지</option>
+              <option value="selected" data-ui-text="pdf_rotate_selected">선택 페이지</option>
+            </select>
+            <span id="pdf-rotate-range" hidden>
+              <input id="pdf-rotate-pages" type="text" class="input-text" maxlength="12000"
+                placeholder="예: 1, 3-5" data-ui-placeholder="pdf_rotate_example"
+                data-ui-aria-label="pdf_rotate_pages" aria-label="페이지 번호 또는 범위 (1부터 시작)">
+            </span>
+            <select id="pdf-rotate-angle" class="select-box" data-ui-aria-label="pdf_rotate_angle" aria-label="시계 방향 회전 각도">
+              <option value="90">90°</option>
+              <option value="180">180°</option>
+              <option value="270">270°</option>
+            </select>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-rotate-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-rotate-save" class="btn btn-outline" onclick="choosePdfRotationPath(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+          </div>
+          <div class="control-bar">
+            <button type="button" id="pdf-rotate-start" class="btn btn-primary" onclick="startPdfRotation()" data-ui-text="pdf_rotate" disabled>PDF 페이지 회전</button>
+          </div>
+        </div>
+        <div class="card" id="pdf-split-card">
+          <h2 class="card-title" data-ui-text="pdf_split">PDF 나누기</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_split_scope">페이지마다 또는 지정한 구간마다 새 PDF를 만듭니다. 미선택 페이지는 저장하지 않습니다. 페이지 방향과 용지 상자를 유지하며 링크와 주석은 제외합니다. 결과는 최대 200개·총 256 MiB입니다.</p>
+          <div class="control-bar">
+            <input id="pdf-split-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_split_source" aria-label="나눌 PDF">
+            <button type="button" id="pdf-split-open" class="btn btn-outline" onclick="choosePdfSplitPath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <select id="pdf-split-mode" class="select-box" onchange="resetPdfSplitPreview()" data-ui-aria-label="pdf_split_mode" aria-label="나누기 방식">
+              <option value="pages" data-ui-text="pdf_split_each">페이지별</option>
+              <option value="ranges" data-ui-text="pdf_split_ranges">지정 구간별</option>
+            </select>
+            <span id="pdf-split-range" hidden>
+              <input id="pdf-split-ranges" type="text" class="input-text" maxlength="12000" oninput="resetPdfSplitPreview()"
+                placeholder="예: 1-3, 5, 7-9" data-ui-placeholder="pdf_split_example" data-ui-aria-label="pdf_split_ranges" aria-label="지정 구간별">
+            </span>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-split-folder" type="text" class="input-text" readonly data-ui-aria-label="pdf_split_folder" aria-label="결과 폴더">
+            <button type="button" id="pdf-split-save" class="btn btn-outline" onclick="choosePdfSplitPath(true)" data-ui-text="pdf_split_choose_folder">저장 폴더 선택…</button>
+          </div>
+          <div class="control-bar">
+            <button type="button" id="pdf-split-preview" class="btn btn-outline" onclick="previewPdfSplit()" data-ui-text="pdf_split_preview" disabled>결과 미리보기</button>
+            <button type="button" id="pdf-split-start" class="btn btn-primary" onclick="startPdfSplit()" data-ui-text="pdf_split" disabled>PDF 나누기</button>
+          </div>
+          <p id="pdf-split-count" class="pdf-merge-note" role="status"></p>
+          <ol id="pdf-split-outputs" class="pdf-merge-list" data-ui-aria-label="pdf_split_preview" aria-label="결과 미리보기" hidden></ol>
+          <p id="pdf-split-result" class="pdf-merge-note" role="status"></p>
+          <ul id="pdf-split-pending" class="pdf-merge-list" data-ui-aria-label="pdf_split_pending" aria-label="미완료 구간" hidden></ul>
+          <p id="pdf-split-temp" class="pdf-merge-note"></p>
+        </div>
+        <div class="card" id="pdf-edit-card">
+          <h2 class="card-title" data-ui-text="pdf_edit">PDF 페이지 추출·삭제</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_edit_scope">추출은 선택한 페이지만, 삭제는 선택하지 않은 페이지만 새 PDF에 저장합니다. 원본은 그대로 두고 결과에서 링크와 주석은 제외합니다. 개인정보 완전 삭제나 보안 가림에는 이 도구를 사용하지 마세요.</p>
+          <div class="control-bar">
+            <input id="pdf-edit-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_edit_source" aria-label="편집할 PDF">
+            <button type="button" id="pdf-edit-open" class="btn btn-outline" onclick="choosePdfEditPath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <select id="pdf-edit-mode" class="select-box" onchange="resetPdfEditPreview()" data-ui-aria-label="pdf_edit_mode" aria-label="페이지 편집 방식">
+              <option value="extract" data-ui-text="pdf_edit_extract">추출</option>
+              <option value="delete" data-ui-text="pdf_edit_delete">삭제</option>
+            </select>
+            <label id="pdf-edit-range-label" for="pdf-edit-selection" data-ui-text="pdf_edit_extract_pages">추출할 페이지</label>
+            <input id="pdf-edit-selection" type="text" class="input-text" maxlength="12000" oninput="resetPdfEditPreview()"
+              placeholder="예: 1, 3-5" data-ui-placeholder="pdf_rotate_example">
+          </div>
+          <div class="control-bar">
+            <input id="pdf-edit-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-edit-save" class="btn btn-outline" onclick="choosePdfEditPath(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+          </div>
+          <div class="control-bar">
+            <button type="button" id="pdf-edit-preview-button" class="btn btn-outline" onclick="previewPdfPageEdit()" data-ui-text="pdf_edit_preview" disabled>페이지 미리보기</button>
+          </div>
+          <div id="pdf-edit-review" hidden>
+            <p id="pdf-edit-review-selected" class="pdf-merge-note"></p>
+            <p id="pdf-edit-review-saved" class="pdf-merge-note"></p>
+            <p id="pdf-edit-review-file" class="pdf-merge-note"></p>
+            <button type="button" id="pdf-edit-start" class="btn btn-primary" onclick="startPdfPageEdit()" data-ui-text="pdf_edit_save_extract" disabled>추출 사본 저장</button>
+          </div>
+        </div>
+        <div class="card" id="pdf-reorder-card">
+          <h2 class="card-title" data-ui-text="pdf_reorder">PDF 페이지 순서 변경</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_reorder_scope">모든 페이지를 한 번씩 포함한 새 PDF를 저장합니다. 원본은 유지하며 사본에서 링크와 주석은 제외합니다.</p>
+          <div class="control-bar">
+            <input id="pdf-reorder-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_reorder_source" aria-label="순서를 변경할 PDF">
+            <button type="button" id="pdf-reorder-open" class="btn btn-outline" onclick="choosePdfOrderPath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+            <button type="button" id="pdf-reorder-inspect" class="btn btn-outline" onclick="inspectPdfOrder()" data-ui-text="pdf_reorder_inspect" disabled>페이지 읽기</button>
+          </div>
+          <label for="pdf-reorder-pages" data-ui-text="pdf_reorder_list">결과 순서 (원본 페이지 번호)</label>
+          <div class="control-bar">
+            <select id="pdf-reorder-pages" class="select-box" size="7" onchange="renderPdfOrderControls()" disabled></select>
+            <button type="button" id="pdf-reorder-up" class="btn btn-outline" onclick="movePdfPage(-1)" data-ui-text="pdf_up" disabled>위로</button>
+            <button type="button" id="pdf-reorder-down" class="btn btn-outline" onclick="movePdfPage(1)" data-ui-text="pdf_down" disabled>아래로</button>
+            <button type="button" id="pdf-reorder-restore" class="btn btn-outline" onclick="restorePdfOrder()" data-ui-text="pdf_reorder_restore" disabled>원래 순서 복원</button>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-reorder-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-reorder-save" class="btn btn-outline" onclick="choosePdfOrderPath(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+            <button type="button" id="pdf-reorder-preview" class="btn btn-outline" onclick="previewPdfOrder()" data-ui-text="pdf_reorder_preview" disabled>변경 순서 미리보기</button>
+          </div>
+          <div id="pdf-reorder-review" hidden>
+            <p id="pdf-reorder-review-order" class="pdf-merge-note"></p>
+            <p id="pdf-reorder-review-file" class="pdf-merge-note"></p>
+            <button type="button" id="pdf-reorder-start" class="btn btn-primary" onclick="startPdfOrder()" data-ui-text="pdf_reorder_commit" disabled>확인하고 사본 저장</button>
+          </div>
+        </div>
+        <div class="card" id="pdf-compress-card">
+          <h2 class="card-title" data-ui-text="pdf_compress">PDF 무손실 용량 줄이기</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_compress_scope">일반 PDF 1개의 페이지 스트림을 무손실로 압축합니다. 이미지 해상도와 인코딩은 유지하며, 결과가 실제로 작아진 경우에만 사본을 저장합니다.</p>
+          <p class="pdf-merge-note" data-ui-text="pdf_compress_limits">링크·주석·북마크 등 보존을 확인할 수 없는 문서는 처리하지 않습니다. 입력 128 MiB·1,000쪽 이내, 해제한 페이지 스트림은 페이지당 16 MiB·전체 64 MiB 이내입니다.</p>
+          <div class="control-bar">
+            <input id="pdf-compress-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_compress_source" aria-label="압축할 PDF">
+            <button type="button" id="pdf-compress-open" class="btn btn-outline" onclick="choosePdfCompressionPath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-compress-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-compress-save" class="btn btn-outline" onclick="choosePdfCompressionPath(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+            <button type="button" id="pdf-compress-start" class="btn btn-primary" onclick="startPdfCompression()" data-ui-text="pdf_compress_start" disabled>무손실 압축 시작</button>
+          </div>
+          <div id="pdf-compress-result" hidden>
+            <p id="pdf-compress-sizes" class="pdf-merge-note"></p>
+            <p id="pdf-compress-temporary" class="pdf-merge-note"></p>
+          </div>
+        </div>
+        <div class="card" id="pdf-render-card">
+          <h2 class="card-title" data-ui-text="pdf_render">PDF를 JPG·PNG로 변환</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_render_scope">선택한 PDF 페이지를 한 쪽당 이미지 한 장으로 저장합니다. 이미지에서 텍스트를 선택할 수 없습니다. PNG는 무손실이며 JPG는 품질 90의 손실 인코딩을 사용합니다.</p>
+          <p class="pdf-merge-note" data-ui-text="pdf_render_resolution_note">해상도는 Windows 기본 렌더링 대비 배율입니다. 미리보기는 예상 크기이며 저장 후 실제 픽셀을 표시합니다. 한 번에 최대 200쪽, 이미지당 최대 1,600만 픽셀, 결과 합계 최대 128 MiB입니다.</p>
+          <div class="control-bar">
+            <input id="pdf-render-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_render_source" aria-label="변환할 PDF">
+            <button type="button" id="pdf-render-open" class="btn btn-outline" onclick="choosePdfImagePath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <label for="pdf-render-mode" data-ui-text="pdf_render_pages">변환 페이지</label>
+            <select id="pdf-render-mode" class="select-box" onchange="resetPdfImagePreview()">
+              <option value="all" data-ui-text="pdf_render_all">전체 페이지</option>
+              <option value="ranges" data-ui-text="pdf_render_selected">지정 페이지</option>
+            </select>
+            <label id="pdf-render-range" hidden>
+              <span data-ui-text="pdf_render_range">페이지 범위</span>
+              <input id="pdf-render-ranges" class="input-text" type="text" maxlength="12000" oninput="resetPdfImagePreview()"
+                     data-ui-placeholder="pdf_rotate_example" placeholder="예: 1, 3-5">
+            </label>
+            <label for="pdf-render-format" data-ui-text="pdf_render_format">이미지 형식</label>
+            <select id="pdf-render-format" class="select-box" onchange="resetPdfImagePreview()">
+              <option value="PNG">PNG</option>
+              <option value="JPEG">JPG</option>
+            </select>
+            <label for="pdf-render-scale" data-ui-text="pdf_render_resolution">출력 해상도</label>
+            <select id="pdf-render-scale" class="select-box" onchange="resetPdfImagePreview()">
+              <option value="100" data-ui-text="pdf_render_default">기본 (100%)</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+            </select>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-render-folder" type="text" class="input-text" readonly data-ui-aria-label="privacy_output" aria-label="사본 저장 폴더">
+            <button type="button" id="pdf-render-save" class="btn btn-outline" onclick="choosePdfImagePath(true)" data-ui-text="privacy_save_folder">사본 저장 폴더 선택…</button>
+            <button type="button" id="pdf-render-preview" class="btn btn-outline" onclick="previewPdfImages()" data-ui-text="pdf_render_preview" disabled>결과 목록 미리보기</button>
+          </div>
+          <div id="pdf-render-review" hidden>
+            <ul id="pdf-render-outputs" class="pdf-merge-list"></ul>
+            <button type="button" id="pdf-render-start" class="btn btn-primary" onclick="startPdfImages()" data-ui-text="pdf_render_commit" disabled>확인하고 이미지 저장</button>
+          </div>
+          <div id="pdf-render-result" hidden>
+            <p id="pdf-render-summary" class="pdf-merge-note" role="status"></p>
+            <p id="pdf-render-saved-label" data-ui-text="photo_rotate_saved">확정된 사본</p>
+            <ul id="pdf-render-saved" class="pdf-merge-list"></ul>
+            <p id="pdf-render-pending-label" data-ui-text="pdf_render_pending">미완료 페이지</p>
+            <ul id="pdf-render-pending" class="pdf-merge-list"></ul>
+            <p id="pdf-render-temporary" class="pdf-merge-note"></p>
+          </div>
+        </div>
+        <div class="card" id="pdf-text-card">
+          <h2 class="card-title" data-ui-text="pdf_text">PDF 텍스트 추출</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_text_scope">일반 PDF의 기존 텍스트를 읽습니다. 스캔 이미지의 글자는 인식하지 않으며, 표·다단의 읽기 순서와 원본 서식은 달라질 수 있습니다.</p>
+          <p class="pdf-merge-note" data-ui-text="pdf_text_limits">입력 128 MiB, 한 번에 최대 200쪽, 해제 스트림은 쪽당 1 MiB·전체 16 MiB, 텍스트는 쪽당 10만 자·전체 100만 자, UTF-8 출력은 2 MiB 이내입니다. 미리보기는 쪽당 1,500자·전체 48,000자까지 표시합니다.</p>
+          <div class="control-bar">
+            <input id="pdf-text-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_text_source" aria-label="텍스트를 추출할 PDF">
+            <button type="button" id="pdf-text-open" class="btn btn-outline" onclick="choosePdfTextSource()" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <label for="pdf-text-mode" data-ui-text="pdf_text_selection">추출 페이지</label>
+            <select id="pdf-text-mode" class="select-box" onchange="resetPdfText()">
+              <option value="all" data-ui-text="pdf_render_all">전체 페이지</option>
+              <option value="ranges" data-ui-text="pdf_render_selected">지정 페이지</option>
+            </select>
+            <label id="pdf-text-range" hidden>
+              <span data-ui-text="pdf_render_range">페이지 범위</span>
+              <input id="pdf-text-ranges" type="text" class="input-text" maxlength="12000" placeholder="1, 3-5" oninput="resetPdfText()">
+            </label>
+            <button type="button" id="pdf-text-preview" class="btn btn-primary" onclick="previewPdfText()" data-ui-text="pdf_text_preview" disabled>텍스트 추출</button>
+          </div>
+          <div id="pdf-text-review" hidden>
+            <p id="pdf-text-summary" class="pdf-merge-note" role="status"></p>
+            <p class="pdf-merge-note" data-ui-text="pdf_text_policy">복사와 저장은 검출된 페이지의 전체 텍스트를 사용합니다. TXT는 BOM 없는 UTF-8과 Windows 줄바꿈(CRLF)을 사용합니다. 탭과 줄바꿈은 유지하며 나머지 제어문자와 내장 BOM은 제거합니다.</p>
+            <div class="control-bar">
+              <button type="button" id="pdf-text-copy" class="btn btn-outline" onclick="copyPdfText()" data-ui-text="pdf_text_copy" disabled>추출 텍스트 복사</button>
+              <button type="button" id="pdf-text-save" class="btn btn-primary" onclick="savePdfText()" data-ui-text="pdf_text_save" disabled>TXT 사본 저장…</button>
+            </div>
+            <ol id="pdf-text-pages" class="pdf-merge-list"></ol>
+            <p id="pdf-text-temporary" class="pdf-merge-note"></p>
+          </div>
+        </div>
+        <div class="card" id="pdf-password-card">
+          <h2 class="card-title" data-ui-text="pdf_password">PDF 비밀번호 설정·제거</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_password_scope">일반 PDF에 AES-256 비밀번호를 설정하거나, 유효한 암호로 AES-256 PDF의 비밀번호를 제거해 새 사본을 저장합니다. 양식, 서명, 첨부, 링크, 주석 등 일부 구조는 지원하지 않습니다.</p>
+          <div class="control-bar">
+            <label for="pdf-password-mode" data-ui-text="pdf_password_operation">작업</label>
+            <select id="pdf-password-mode" class="select-box" onchange="resetPdfPassword(); renderPdfPasswordControls()">
+              <option value="set" data-ui-text="pdf_password_set">비밀번호 설정</option>
+              <option value="remove" data-ui-text="pdf_password_remove">비밀번호 제거</option>
+            </select>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-password-source" type="text" class="input-text" readonly data-ui-aria-label="pdf_password_source" aria-label="입력 PDF">
+            <button type="button" id="pdf-password-open" class="btn btn-outline" onclick="choosePdfPasswordPath(false)" data-ui-text="pdf_rotate_open">PDF 파일 선택…</button>
+          </div>
+          <div class="control-bar">
+            <input id="pdf-password-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-password-save" class="btn btn-outline" onclick="choosePdfPasswordPath(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+          </div>
+          <div class="control-bar">
+            <label for="pdf-password-secret" data-ui-text="pdf_password_input">비밀번호</label>
+            <input id="pdf-password-secret" class="input-text" type="password" autocomplete="off" maxlength="127">
+          </div>
+          <div class="control-bar" id="pdf-password-confirm-row">
+            <label for="pdf-password-confirm" data-ui-text="pdf_password_confirm">비밀번호 확인</label>
+            <input id="pdf-password-confirm" class="input-text" type="password" autocomplete="off" maxlength="127">
+          </div>
+          <div id="pdf-password-remove-note" hidden>
+            <label><input id="pdf-password-authorized" type="checkbox" autocomplete="off">
+              <span data-ui-text="pdf_password_authority">이 PDF의 비밀번호를 제거할 권한이 있습니다.</span>
+            </label>
+            <p class="pdf-merge-note" data-ui-text="pdf_password_plaintext">제거한 사본은 암호 없이 열립니다. 저장 중 앱을 강제 종료하면 저장 폴더의 .jy-pdf-private-로 시작하는 임시 폴더에 암호 없는 파일이 남을 수 있습니다.</p>
+          </div>
+          <button type="button" id="pdf-password-start" class="btn btn-primary" onclick="startPdfPassword()" data-ui-text="pdf_password_start" disabled>확인하고 PDF 사본 저장</button>
+          <p id="pdf-password-temporary" class="pdf-merge-note" role="status"></p>
+        </div>
+        <div class="card" id="pdf-photo-card">
+          <h2 class="card-title" data-ui-text="pdf_photo_title">사진을 PDF로 변환</h2>
+          <p class="pdf-merge-note" data-ui-text="pdf_photo_layout">목록 순서대로 사진 한 장을 한 페이지에 저장합니다. EXIF 방향을 보정하고 투명 영역은 흰색으로 합성합니다.</p>
+          <p class="pdf-merge-note" data-ui-text="pdf_photo_quality">용지 크기는 방향 보정 후 사진의 픽셀 크기를 150 DPI로 환산해 정합니다. 자르거나 늘이지 않으며 JPEG 품질 90으로 다시 인코딩합니다.</p>
+          <p class="pdf-merge-note" data-ui-text="pdf_photo_limits">최대 사진 32장, 입력 합계 128 MiB, 한 변 16,000픽셀, 사진당 4천만 픽셀, 전체 1억 2천만 픽셀, 출력 PDF 96 MiB.</p>
+          <div class="control-bar">
+            <button type="button" id="pdf-photo-add" class="btn btn-outline" onclick="choosePdfMergePaths(false, true)" data-ui-text="pdf_photo_add">JPG·PNG 사진 추가…</button>
+          </div>
+          <ol id="pdf-photo-inputs" class="pdf-merge-list" data-ui-aria-label="pdf_photo_inputs" aria-label="사진 순서"></ol>
+          <div class="control-bar">
+            <input id="pdf-photo-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+            <button type="button" id="pdf-photo-save" class="btn btn-outline" onclick="choosePdfMergePaths(true, true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+          </div>
+          <div class="control-bar">
+            <button type="button" id="pdf-photo-start" class="btn btn-primary" onclick="startPdfPhotos()" data-ui-text="pdf_photo_title" disabled>사진을 PDF로 변환</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: 파일 편의 도구 -->
       <section class="view-panel" id="view-tools">
         <div class="segment-bar">
           <button class="segment-item active" onclick="switchToolsSubtab('renamer', this)"><!--ui:html_308-->🏷️ 파일명 일괄 변경</button>
           <button class="segment-item" onclick="switchToolsSubtab('converter', this)"><!--ui:html_309-->🎨 이미지 크기·형식 변환</button>
           <button class="segment-item" onclick="switchToolsSubtab('exif', this)"><!--ui:html_310-->📷 사진 EXIF 메타데이터</button>
+          <button class="segment-item" onclick="switchToolsSubtab('encoding', this)" data-ui-text="encoding_title">텍스트 인코딩 변환</button>
+          <button class="segment-item" onclick="switchToolsSubtab('health', this)" data-ui-text="health_title">손상 파일 탐색</button>
+          <button class="segment-item" onclick="switchToolsSubtab('backup', this)" data-ui-text="backup_title">프로젝트 수동 백업</button>
         </div>
 
         <!-- Tool 1: Batch Renamer -->
@@ -953,6 +1302,362 @@
               <div id="single-conv-result-content" style="font-size: 13px; line-height: 1.8;"></div>
             </div>
           </div>
+          <div class="card" id="stitch-card">
+            <h2 class="card-title" data-ui-text="stitch_title">사진 이어 붙이기</h2>
+            <p class="pdf-merge-note" data-ui-text="stitch_description">EXIF 방향을 보정한 사진을 목록 순서대로 배치합니다. 사진의 픽셀 크기와 비율을 유지합니다.</p>
+            <div class="control-bar">
+              <button type="button" id="stitch-add" class="btn btn-outline" onclick="chooseStitchPaths(false)" data-ui-text="pdf_photo_add">JPG·PNG 사진 추가…</button>
+            </div>
+            <ol id="stitch-inputs" class="pdf-merge-list" data-ui-aria-label="pdf_photo_inputs" aria-label="사진 순서"></ol>
+            <div class="control-bar">
+              <label for="stitch-direction" data-ui-text="stitch_direction">방향</label>
+              <select id="stitch-direction" class="select-box" onchange="updateStitchOptions()">
+                <option value="horizontal" data-ui-text="stitch_horizontal">가로</option>
+                <option value="vertical" data-ui-text="stitch_vertical">세로</option>
+              </select>
+              <label for="stitch-align" data-ui-text="stitch_align">정렬</label>
+              <select id="stitch-align" class="select-box" onchange="updateStitchOptions()">
+                <option value="start" data-ui-text="stitch_align_start">위쪽 / 왼쪽</option>
+                <option value="center" data-ui-text="stitch_align_center" selected>가운데</option>
+                <option value="end" data-ui-text="stitch_align_end">아래쪽 / 오른쪽</option>
+              </select>
+              <label for="stitch-padding" data-ui-text="stitch_padding">바깥 여백·사진 간격 (px)</label>
+              <input id="stitch-padding" type="number" class="input-text" min="0" max="256" step="1" value="0" required oninput="updateStitchOptions()">
+            </div>
+            <div class="control-bar">
+              <label for="stitch-format" data-ui-text="stitch_format">저장 형식</label>
+              <select id="stitch-format" class="select-box" onchange="updateStitchOptions(true)">
+                <option value="PNG">PNG</option>
+                <option value="JPEG">JPEG</option>
+              </select>
+              <label for="stitch-background" data-ui-text="stitch_background">PNG 배경</label>
+              <select id="stitch-background" class="select-box" onchange="updateStitchOptions()">
+                <option value="transparent" data-ui-text="stitch_transparent">투명</option>
+                <option value="white" data-ui-text="stitch_white">흰색</option>
+                <option value="black" data-ui-text="stitch_black">검정</option>
+              </select>
+            </div>
+            <p class="pdf-merge-note" data-ui-text="stitch_jpeg">JPEG는 흰색 배경에 합성해 품질 90으로 저장합니다.</p>
+            <div class="control-bar">
+              <input id="stitch-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+              <button type="button" id="stitch-save" class="btn btn-outline" onclick="chooseStitchPaths(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+              <button type="button" id="stitch-preview" class="btn btn-outline" onclick="previewPhotoStitch()" data-ui-text="stitch_preview" disabled>결과 크기 미리보기</button>
+            </div>
+            <div id="stitch-review" hidden>
+              <div class="control-bar">
+                <span id="stitch-review-size"></span>
+                <button type="button" id="stitch-start" class="btn btn-primary" onclick="startPhotoStitch()" data-ui-text="stitch_save" disabled>이어 붙인 사진 저장</button>
+              </div>
+            </div>
+          </div>
+          <div class="card" id="target-card">
+            <h2 class="card-title" data-ui-text="target_title">이미지 목표 용량 맞추기</h2>
+            <p class="pdf-merge-note" data-ui-text="target_description">JPG·PNG·WebP 이미지 한 장을 입력해 목표 바이트 이하의 JPEG 또는 WebP 사본을 저장합니다. 재인코딩하면 화질이 달라질 수 있습니다.</p>
+            <div class="control-bar">
+              <input id="target-source" type="text" class="input-text" readonly data-ui-aria-label="target_source" aria-label="입력 이미지">
+              <button id="target-open" class="btn btn-outline" type="button" onclick="chooseTargetPaths(false)" data-ui-text="target_open">이미지 선택…</button>
+            </div>
+            <div class="control-bar">
+              <label for="target-size" data-ui-text="target_max">목표 최대 용량</label>
+              <input id="target-size" type="text" inputmode="decimal" maxlength="12" size="8" class="input-text" value="500" oninput="updateTargetOptions()">
+              <select id="target-unit" class="select-box" data-ui-aria-label="target_unit" aria-label="용량 단위" onchange="updateTargetOptions()">
+                <option value="KB">KB</option>
+                <option value="MB">MB</option>
+              </select>
+              <label for="target-format" data-ui-text="stitch_format">저장 형식</label>
+              <select id="target-format" class="select-box" onchange="updateTargetOptions(true)">
+                <option value="JPEG">JPEG</option>
+                <option value="WEBP">WebP</option>
+              </select>
+              <label><input id="target-resize" type="checkbox" onchange="updateTargetOptions()"> <span data-ui-text="target_resize">필요하면 해상도 축소 허용</span></label>
+            </div>
+            <p class="pdf-merge-note" data-ui-text="target_units">1 KB = 1,000바이트, 1 MB = 1,000,000바이트. 소수점(.) 아래 최대 세 자리까지 입력할 수 있습니다.</p>
+            <p class="pdf-merge-note" data-ui-text="target_limits">최소 품질 35, 최대 25회 인코딩. 축소 시 비율을 유지하며 긴 변은 최소 640 px입니다. 원본의 긴 변이 640 px 이하면 현재 해상도로 시도합니다. 입력 최대 128 MiB·한 변 16,000 px·2천만 픽셀, 출력 최대 32 MB.</p>
+            <p class="pdf-merge-note" data-ui-text="target_alpha">EXIF 방향을 보정합니다. JPEG는 투명 영역을 흰색으로 합성하고, WebP는 투명도를 유지합니다.</p>
+            <div class="control-bar">
+              <input id="target-output" type="text" class="input-text" readonly data-ui-aria-label="pdf_output" aria-label="저장 위치">
+              <button id="target-save" class="btn btn-outline" type="button" onclick="chooseTargetPaths(true)" data-ui-text="pdf_save">저장 위치 선택…</button>
+              <button id="target-start" class="btn btn-primary" type="button" onclick="startTargetImage()" data-ui-text="target_start" disabled>목표 용량으로 저장</button>
+            </div>
+          </div>
+          <div class="card" id="privacy-card">
+            <h2 class="card-title" data-ui-text="privacy_title">사진 개인정보 메타데이터 제거</h2>
+            <p class="pdf-merge-note" data-ui-text="privacy_scope">JPEG·WebP 사진의 방향을 보정하고 새 픽셀 이미지로 저장합니다. 파일명과 사진에 보이는 개인정보는 별도로 확인하세요.</p>
+            <p class="pdf-merge-note" data-ui-text="privacy_verify_scope">저장 전 다시 열어 JPEG의 EXIF/GPS·XMP·IPTC(APP13), WebP의 EXIF/GPS·XMP와 비표준 청크를 검사합니다. WebP의 IPTC-in-XMP도 함께 제외됩니다.</p>
+            <p class="pdf-merge-note" data-ui-text="privacy_quality">JPEG·WebP 품질 90으로 재인코딩하므로 화질이 달라질 수 있습니다. ICC 제거 시 색상이 달라질 수 있고, 보존 시 프로파일 내부 정보도 유지됩니다.</p>
+            <div class="control-bar">
+              <button id="privacy-add" class="btn btn-outline" type="button" onclick="choosePrivacyPaths(false)" data-ui-text="privacy_add">JPEG·WebP 사진 추가…</button>
+              <label><input type="checkbox" id="privacy-keep-icc" onchange="resetPrivacyResult()"> <span data-ui-text="privacy_keep_icc">원본 ICC 색상 프로파일 보존</span></label>
+            </div>
+            <ol id="privacy-inputs" class="pdf-merge-list" data-ui-aria-label="privacy_inputs" aria-label="선택한 사진"></ol>
+            <div class="control-bar">
+              <input id="privacy-output" type="text" class="input-text" readonly data-ui-aria-label="privacy_output" aria-label="사본 저장 폴더">
+              <button id="privacy-save" class="btn btn-outline" type="button" onclick="choosePrivacyPaths(true)" data-ui-text="privacy_save_folder">사본 저장 폴더 선택…</button>
+              <button id="privacy-start" class="btn btn-primary" type="button" onclick="startPhotoPrivacy()" data-ui-text="privacy_start" disabled>메타데이터 제거 사본 저장</button>
+            </div>
+            <div id="privacy-result" hidden>
+              <p id="privacy-summary" class="pdf-merge-note" role="status"></p>
+              <ul id="privacy-pending" class="pdf-merge-list" data-ui-aria-label="privacy_pending" aria-label="미완료 사진"></ul>
+              <p id="privacy-temporary" class="pdf-merge-note"></p>
+            </div>
+          </div>
+          <div class="card" id="photo-rotate-card">
+            <h2 class="card-title" data-ui-text="photo_rotate_title">사진 일괄 회전</h2>
+            <p class="pdf-merge-note" data-ui-text="photo_rotate_scope">JPG·PNG·WebP 정지 사진의 EXIF 방향을 먼저 보정합니다. 선택한 각도로 시계 방향 회전한 사본을 저장하며, 크기는 조절하지 않습니다.</p>
+            <p class="pdf-merge-note" data-ui-text="photo_rotate_quality">JPEG·WebP는 품질 90으로 다시 저장하므로 화질이 달라질 수 있습니다. PNG는 무손실로 저장하며 PNG·WebP의 투명도는 유지합니다. EXIF 등 메타데이터는 제외합니다. ICC는 선택 시 보존하며, 제외하면 색상이 달라질 수 있습니다.</p>
+            <p class="pdf-merge-note" data-ui-text="photo_rotate_limits">최대 32개, 입력 합계 128 MiB, 한 변 16,000픽셀, 사진당 2천만 픽셀, 전체 8천만 픽셀, 출력 사진당 48 MiB·전체 128 MiB.</p>
+            <div class="control-bar">
+              <button id="photo-rotate-add" class="btn btn-outline" type="button" onclick="choosePhotoRotationPaths(false)" data-ui-text="photo_rotate_add">JPG·PNG·WebP 사진 추가…</button>
+              <label for="photo-rotate-angle" data-ui-text="photo_rotate_angle">시계 방향 회전</label>
+              <select id="photo-rotate-angle" class="select-box" onchange="resetPhotoRotation()">
+                <option value="90">90°</option>
+                <option value="180">180°</option>
+                <option value="270">270°</option>
+              </select>
+              <label><input type="checkbox" id="photo-rotate-icc" onchange="resetPhotoRotation()"> <span data-ui-text="privacy_keep_icc">원본 ICC 색상 프로파일 보존</span></label>
+            </div>
+            <ol id="photo-rotate-inputs" class="pdf-merge-list" data-ui-aria-label="privacy_inputs" aria-label="선택한 사진"></ol>
+            <div class="control-bar">
+              <input id="photo-rotate-output" type="text" class="input-text" readonly data-ui-aria-label="privacy_output" aria-label="사본 저장 폴더">
+              <button id="photo-rotate-save" class="btn btn-outline" type="button" onclick="choosePhotoRotationPaths(true)" data-ui-text="privacy_save_folder">사본 저장 폴더 선택…</button>
+              <button id="photo-rotate-preview" class="btn btn-outline" type="button" onclick="previewPhotoRotation()" data-ui-text="photo_rotate_preview" disabled>결과 치수 미리보기</button>
+            </div>
+            <div id="photo-rotate-review" hidden>
+              <p id="photo-rotate-heading" class="pdf-merge-note"></p>
+              <ul id="photo-rotate-plan" class="pdf-merge-list"></ul>
+              <button id="photo-rotate-start" class="btn btn-primary" type="button" onclick="startPhotoRotation()" data-ui-text="photo_rotate_commit" disabled>확인하고 회전 사본 저장</button>
+            </div>
+            <div id="photo-rotate-result" hidden>
+              <p id="photo-rotate-summary" class="pdf-merge-note" role="status"></p>
+              <div id="photo-rotate-saved-group" hidden>
+                <p data-ui-text="photo_rotate_saved">확정된 사본</p>
+                <ul id="photo-rotate-saved" class="pdf-merge-list"></ul>
+              </div>
+              <div id="photo-rotate-pending-group" hidden>
+                <p data-ui-text="privacy_pending">미완료 사진</p>
+                <ul id="photo-rotate-pending" class="pdf-merge-list"></ul>
+              </div>
+              <p id="photo-rotate-temporary" class="pdf-merge-note"></p>
+            </div>
+          </div>
+          <div class="card" id="photo-crop-card">
+            <h2 class="card-title" data-ui-text="photo_crop_title">사진 일괄 자르기</h2>
+            <p class="pdf-merge-note" data-ui-text="photo_crop_scope">JPG·PNG·WebP 정지 사진의 EXIF 방향을 보정한 뒤, 지정한 비율과 위치로 자릅니다. 사진마다 영역을 계산하며 픽셀을 확대하거나 축소하지 않습니다.</p>
+            <p class="pdf-merge-note" data-ui-text="photo_rotate_quality">JPEG·WebP는 품질 90으로 다시 저장하므로 화질이 달라질 수 있습니다. PNG는 무손실로 저장하며 PNG·WebP의 투명도는 유지합니다. EXIF 등 메타데이터는 제외합니다. ICC는 선택 시 보존하며, 제외하면 색상이 달라질 수 있습니다.</p>
+            <p class="pdf-merge-note" data-ui-text="photo_rotate_limits">최대 32개, 입력 합계 128 MiB, 한 변 16,000픽셀, 사진당 2천만 픽셀, 전체 8천만 픽셀, 출력 사진당 48 MiB·전체 128 MiB.</p>
+            <div class="control-bar">
+              <button id="photo-crop-add" class="btn btn-outline" type="button" onclick="choosePhotoTransformPaths(false, 'photo-crop')" data-ui-text="photo_rotate_add">JPG·PNG·WebP 사진 추가…</button>
+              <label for="photo-crop-ratio" data-ui-text="photo_crop_ratio">자르기 비율</label>
+              <select id="photo-crop-ratio" class="select-box" onchange="resetPhotoCrop(); renderPhotoCropControls()">
+                <option value="1:1">1:1</option>
+                <option value="4:3">4:3</option>
+                <option value="3:4">3:4</option>
+                <option value="16:9">16:9</option>
+                <option value="custom" data-ui-text="photo_crop_custom">사용자 지정</option>
+              </select>
+              <span id="photo-crop-custom" hidden>
+                <label><span data-ui-text="photo_crop_width">가로</span>
+                  <input id="photo-crop-ratio-width" class="input-text" type="number" min="1" max="16000" step="1" value="1" oninput="resetPhotoCrop()">
+                </label>
+                <label><span data-ui-text="photo_crop_height">세로</span>
+                  <input id="photo-crop-ratio-height" class="input-text" type="number" min="1" max="16000" step="1" value="1" oninput="resetPhotoCrop()">
+                </label>
+              </span>
+              <label for="photo-crop-anchor" data-ui-text="photo_crop_anchor">기준 위치</label>
+              <select id="photo-crop-anchor" class="select-box" onchange="resetPhotoCrop()">
+                <option value="center" data-ui-text="photo_crop_center">중앙</option>
+                <option value="top" data-ui-text="photo_crop_top">상단</option>
+                <option value="bottom" data-ui-text="photo_crop_bottom">하단</option>
+                <option value="left" data-ui-text="photo_crop_left">좌측</option>
+                <option value="right" data-ui-text="photo_crop_right">우측</option>
+              </select>
+              <label><input type="checkbox" id="photo-crop-icc" onchange="resetPhotoCrop()"> <span data-ui-text="privacy_keep_icc">원본 ICC 색상 프로파일 보존</span></label>
+            </div>
+            <ol id="photo-crop-inputs" class="pdf-merge-list" data-ui-aria-label="privacy_inputs" aria-label="선택한 사진"></ol>
+            <div class="control-bar">
+              <input id="photo-crop-output" type="text" class="input-text" readonly data-ui-aria-label="privacy_output" aria-label="사본 저장 폴더">
+              <button id="photo-crop-save" class="btn btn-outline" type="button" onclick="choosePhotoTransformPaths(true, 'photo-crop')" data-ui-text="privacy_save_folder">사본 저장 폴더 선택…</button>
+              <button id="photo-crop-preview" class="btn btn-outline" type="button" onclick="previewPhotoCrop()" data-ui-text="photo_crop_preview" disabled>자르기 미리보기</button>
+            </div>
+            <div id="photo-crop-review" hidden>
+              <p class="pdf-merge-note" data-ui-text="photo_crop_rounding">EXIF 보정 후 좌상단을 (0, 0)으로 표시합니다. 오른쪽·아래쪽 경계는 자르기 영역에 포함하지 않습니다. 계산한 소수 픽셀은 내림합니다.</p>
+              <ul id="photo-crop-plan" class="pdf-merge-list"></ul>
+              <button id="photo-crop-start" class="btn btn-primary" type="button" onclick="startPhotoCrop()" data-ui-text="photo_crop_commit" disabled>확인하고 자른 사본 저장</button>
+            </div>
+            <div id="photo-crop-result" hidden>
+              <p id="photo-crop-summary" class="pdf-merge-note" role="status"></p>
+              <div id="photo-crop-saved-group" hidden>
+                <p data-ui-text="photo_rotate_saved">확정된 사본</p>
+                <ul id="photo-crop-saved" class="pdf-merge-list"></ul>
+              </div>
+              <div id="photo-crop-pending-group" hidden>
+                <p data-ui-text="privacy_pending">미완료 사진</p>
+                <ul id="photo-crop-pending" class="pdf-merge-list"></ul>
+              </div>
+              <p id="photo-crop-temporary" class="pdf-merge-note"></p>
+            </div>
+          </div>
+          <div class="card" id="photo-watermark-card">
+            <h2 class="card-title" data-ui-text="photo_watermark_title">사진 일괄 워터마크</h2>
+            <p class="pdf-merge-note" data-ui-text="photo_watermark_scope">EXIF 방향을 보정한 JPG·PNG·WebP 정지 사진에 문자나 PNG 로고를 넣어 사본을 저장합니다. 크기와 여백은 각 사진의 짧은 변을 기준으로 계산합니다.</p>
+            <p class="pdf-merge-note" data-ui-text="photo_rotate_quality">JPEG·WebP는 품질 90으로 다시 저장하므로 화질이 달라질 수 있습니다. PNG는 무손실로 저장하며 PNG·WebP의 투명도는 유지합니다. EXIF 등 메타데이터는 제외합니다. ICC는 선택 시 보존하며, 제외하면 색상이 달라질 수 있습니다.</p>
+            <div class="control-bar">
+              <button id="photo-watermark-add" type="button" class="btn btn-outline" onclick="choosePhotoTransformPaths(false, 'photo-watermark')" data-ui-text="photo_rotate_add">JPG·PNG·WebP 사진 추가…</button>
+              <label for="photo-watermark-mode" data-ui-text="photo_watermark_type">유형</label>
+              <select id="photo-watermark-mode" class="select-box" onchange="photoWatermarkChanged()">
+                <option value="text" data-ui-text="photo_watermark_text">문자</option>
+                <option value="logo" data-ui-text="photo_watermark_logo">PNG 로고</option>
+              </select>
+            </div>
+            <ol id="photo-watermark-inputs" class="pdf-merge-list" data-ui-aria-label="privacy_inputs" aria-label="선택한 사진"></ol>
+            <div id="photo-watermark-text-settings" class="control-bar">
+              <label for="photo-watermark-text" data-ui-text="photo_watermark_text">문자</label>
+              <input id="photo-watermark-text" class="input-text" type="text" maxlength="80" oninput="photoWatermarkChanged()">
+              <label for="photo-watermark-color" data-ui-text="photo_watermark_color">문자 색상</label>
+              <input id="photo-watermark-color" type="color" value="#ffffff" oninput="photoWatermarkChanged()">
+            </div>
+            <div id="photo-watermark-logo-settings" class="control-bar" hidden>
+              <input id="photo-watermark-logo" class="input-text" type="text" readonly data-ui-aria-label="photo_watermark_logo" aria-label="PNG 로고">
+              <button id="photo-watermark-logo-open" type="button" class="btn btn-outline" onclick="choosePhotoWatermarkLogo()" data-ui-text="photo_watermark_logo_open">PNG 로고 선택…</button>
+            </div>
+            <div class="control-bar">
+              <label for="photo-watermark-anchor" data-ui-text="photo_crop_anchor">기준 위치</label>
+              <select id="photo-watermark-anchor" class="select-box" onchange="photoWatermarkChanged()">
+                <option value="bottom-right" data-ui-text="photo_watermark_bottom_right">우측 하단</option>
+                <option value="bottom-left" data-ui-text="photo_watermark_bottom_left">좌측 하단</option>
+                <option value="top-right" data-ui-text="photo_watermark_top_right">우측 상단</option>
+                <option value="top-left" data-ui-text="photo_watermark_top_left">좌측 상단</option>
+                <option value="center" data-ui-text="photo_crop_center">중앙</option>
+              </select>
+              <label for="photo-watermark-scale" data-ui-text="photo_watermark_scale">상대 크기 (%)</label>
+              <input id="photo-watermark-scale" class="input-text" type="number" min="1" max="100" step="1" value="35" oninput="photoWatermarkChanged()">
+              <label for="photo-watermark-opacity" data-ui-text="photo_watermark_opacity">불투명도 (%)</label>
+              <input id="photo-watermark-opacity" class="input-text" type="number" min="1" max="100" step="1" value="75" oninput="photoWatermarkChanged()">
+              <label for="photo-watermark-margin" data-ui-text="photo_watermark_margin">여백 (%)</label>
+              <input id="photo-watermark-margin" class="input-text" type="number" min="0" max="25" step="1" value="5" oninput="photoWatermarkChanged()">
+              <label><input id="photo-watermark-icc" type="checkbox" onchange="photoWatermarkChanged()"> <span data-ui-text="privacy_keep_icc">원본 ICC 색상 프로파일 보존</span></label>
+            </div>
+            <div class="control-bar">
+              <input id="photo-watermark-output" class="input-text" type="text" readonly data-ui-aria-label="privacy_output" aria-label="사본 저장 폴더">
+              <button id="photo-watermark-save" type="button" class="btn btn-outline" onclick="choosePhotoTransformPaths(true, 'photo-watermark')" data-ui-text="privacy_save_folder">사본 저장 폴더 선택…</button>
+              <button id="photo-watermark-preview" type="button" class="btn btn-outline" onclick="previewPhotoWatermark()" data-ui-text="photo_watermark_preview" disabled>워터마크 미리보기</button>
+            </div>
+            <div id="photo-watermark-review" hidden>
+              <p id="photo-watermark-font" class="pdf-merge-note" hidden></p>
+              <ul id="photo-watermark-plan" class="pdf-merge-list"></ul>
+              <button id="photo-watermark-start" type="button" class="btn btn-primary" onclick="startPhotoWatermark()" data-ui-text="photo_watermark_commit" disabled>확인하고 워터마크 사본 저장</button>
+            </div>
+            <div id="photo-watermark-result" hidden>
+              <p id="photo-watermark-summary" class="pdf-merge-note" role="status"></p>
+              <div id="photo-watermark-saved-group" hidden>
+                <p data-ui-text="photo_rotate_saved">확정된 사본</p>
+                <ul id="photo-watermark-saved" class="pdf-merge-list"></ul>
+              </div>
+              <div id="photo-watermark-pending-group" hidden>
+                <p data-ui-text="privacy_pending">미완료 사진</p>
+                <ul id="photo-watermark-pending" class="pdf-merge-list"></ul>
+              </div>
+              <p id="photo-watermark-temporary" class="pdf-merge-note"></p>
+            </div>
+          </div>
+        </div>
+
+        <div id="tool-subtab-encoding" style="display: none;">
+          <div class="card" id="text-encoding-card">
+            <h2 class="card-title" data-ui-text="encoding_title">텍스트 인코딩 변환</h2>
+            <p class="pdf-merge-note" data-ui-text="encoding_scope">TXT·CSV·TSV·LOG 파일의 인코딩을 바꿔 새 사본을 저장합니다. 줄바꿈, 탭, 구분자, 따옴표와 선행 0을 보존합니다. 이미 손실된 문자는 복구할 수 없습니다.</p>
+            <p class="pdf-merge-note" data-ui-text="encoding_guide">BOM이 없으면 원본 인코딩을 직접 선택하세요. 기존 Windows 한글 문서는 먼저 CP949 미리보기를 확인하세요. UTF-16 LE·BE 사본에는 해당 바이트 순서의 BOM을 붙입니다.</p>
+            <p class="pdf-merge-note" data-ui-text="encoding_limits">입력 8 MiB, 400만 문자, 출력 16 MiB 이내입니다. 앞 2,000자를 미리 볼 수 있습니다.</p>
+            <div class="control-bar">
+              <input id="text-encoding-source" type="text" class="input-text" readonly data-ui-aria-label="encoding_source" aria-label="변환할 텍스트 파일">
+              <button id="text-encoding-open" type="button" class="btn btn-outline" onclick="chooseTextEncodingSource()" data-ui-text="encoding_open">텍스트 파일 선택…</button>
+            </div>
+            <div class="control-bar">
+              <label for="text-encoding-from" data-ui-text="encoding_from">원본 인코딩</label>
+              <select id="text-encoding-from" class="select-box" onchange="resetTextEncoding()">
+                <option value="auto" data-ui-text="encoding_auto">BOM으로 식별</option>
+                <option value="utf-8" data-ui-text="encoding_utf8">UTF-8 (BOM 없음)</option>
+                <option value="utf-8-sig" data-ui-text="encoding_utf8_bom">UTF-8 (BOM 있음)</option>
+                <option value="cp949">CP949</option>
+                <option value="euc-kr">EUC-KR</option>
+                <option value="utf-16-le">UTF-16 LE</option>
+                <option value="utf-16-be">UTF-16 BE</option>
+              </select>
+              <label for="text-encoding-to" data-ui-text="encoding_to">대상 인코딩</label>
+              <select id="text-encoding-to" class="select-box" onchange="resetTextEncoding()">
+                <option value="utf-8" data-ui-text="encoding_utf8">UTF-8 (BOM 없음)</option>
+                <option value="utf-8-sig" data-ui-text="encoding_utf8_bom">UTF-8 (BOM 있음)</option>
+                <option value="cp949">CP949</option>
+                <option value="euc-kr">EUC-KR</option>
+                <option value="utf-16-le" data-ui-text="encoding_le_bom">UTF-16 LE (BOM 있음)</option>
+                <option value="utf-16-be" data-ui-text="encoding_be_bom">UTF-16 BE (BOM 있음)</option>
+              </select>
+              <button id="text-encoding-preview" type="button" class="btn btn-primary" onclick="previewTextEncoding()" data-ui-text="encoding_preview" disabled>변환 미리보기</button>
+            </div>
+            <div id="text-encoding-review" hidden>
+              <p id="text-encoding-summary" class="pdf-merge-note" role="status"></p>
+              <p id="text-encoding-newlines" class="pdf-merge-note"></p>
+              <pre id="text-encoding-content" style="white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto;"></pre>
+              <p id="text-encoding-omitted" class="pdf-merge-note"></p>
+              <button id="text-encoding-save" type="button" class="btn btn-primary" onclick="saveTextEncoding()" data-ui-text="encoding_save" disabled>확인하고 사본 저장…</button>
+              <p id="text-encoding-temporary" class="pdf-merge-note"></p>
+            </div>
+          </div>
+        </div>
+
+        <div id="tool-subtab-health" style="display: none;">
+          <div class="card" id="file-health-card">
+            <h3 data-ui-text="health_title">손상 파일 탐색</h3>
+            <p class="pdf-merge-note" data-ui-text="health_scope"></p>
+            <div class="control-bar">
+              <button type="button" id="health-files" class="btn btn-outline" onclick="chooseFileHealth(false)" data-ui-text="health_files"></button>
+              <button type="button" id="health-folder" class="btn btn-outline" onclick="chooseFileHealth(true)" data-ui-text="health_folder"></button>
+              <button type="button" id="health-clear" class="btn btn-outline" onclick="clearFileHealth()" data-ui-text="health_clear"></button>
+              <button type="button" id="health-start" class="btn btn-primary" onclick="startFileHealth()" data-ui-text="health_start" disabled></button>
+            </div>
+            <details id="health-selection" hidden>
+              <summary id="health-input-summary"></summary>
+              <ul id="health-input-paths" style="overflow-wrap: anywhere;"></ul>
+            </details>
+            <p id="health-summary" role="status"></p>
+            <p id="health-action" role="status"></p>
+            <div style="max-height: 28rem; overflow: auto;">
+              <table id="health-results" class="data-table" hidden>
+                <thead><tr>
+                  <th data-ui-text="health_path"></th><th data-ui-text="health_status"></th>
+                  <th data-ui-text="health_evidence"></th><th data-ui-text="health_location"></th>
+                </tr></thead>
+                <tbody id="health-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tool-subtab-backup" style="display: none;">
+          <div class="card">
+            <h3 data-ui-text="backup_title">프로젝트 수동 백업</h3>
+            <p class="pdf-merge-note" data-ui-text="backup_scope">원본 폴더에서 새 ZIP64 백업을 만듭니다. ZIP은 압축하지 않으며 일반 파일과 폴더의 상대 경로를 보존합니다.</p>
+            <div class="control-bar">
+              <input class="input-text" id="backup-source" placeholder="원본 폴더 전체 경로" data-ui-placeholder="backup_source_path" aria-label="원본 폴더 전체 경로" data-ui-aria-label="backup_source_path" oninput="resetBackupPreview()">
+              <button type="button" class="btn btn-outline" onclick="chooseBackupFolder('source')" data-ui-text="backup_source">원본 폴더 선택</button>
+            </div>
+            <div class="control-bar">
+              <input class="input-text" id="backup-destination" placeholder="저장 폴더 전체 경로" data-ui-placeholder="backup_destination_path" aria-label="저장 폴더 전체 경로" data-ui-aria-label="backup_destination_path" oninput="resetBackupPreview()">
+              <button type="button" class="btn btn-outline" onclick="chooseBackupFolder('destination')" data-ui-text="backup_destination">저장 폴더 선택</button>
+            </div>
+            <label for="backup-exclusions" data-ui-text="backup_exclusions">제외할 파일·폴더의 상대 경로 (한 줄에 하나)</label>
+            <textarea class="input-text" id="backup-exclusions" rows="3" oninput="resetBackupPreview()"></textarea>
+            <p class="pdf-merge-note" data-ui-text="backup_exclusions_help">폴더를 지정하면 하위 항목도 제외합니다. 제외할 항목이 없으면 비워 두세요.</p>
+            <div class="control-bar">
+              <button type="button" id="backup-preview" class="btn btn-primary" onclick="previewBackup()" data-ui-text="backup_preview">사전 점검</button>
+              <button type="button" id="backup-approve" class="btn btn-success" onclick="approveBackup()" data-ui-text="backup_approve" disabled>확인 후 백업</button>
+              <button type="button" id="backup-cancel" class="btn btn-outline" onclick="cancelBackup()" data-ui-text="backup_cancel" disabled>작업 취소</button>
+            </div>
+            <p id="backup-summary" style="white-space: pre-wrap; overflow-wrap: anywhere;"></p>
+            <pre id="backup-excluded" style="white-space: pre-wrap; overflow-wrap: anywhere;"></pre>
+            <progress id="backup-progress" max="100" hidden aria-label="백업 진행률" data-ui-aria-label="backup_progress"></progress>
+            <p id="backup-status" role="status"></p>
+          </div>
         </div>
 
         <!-- Tool 3: EXIF Viewer -->
@@ -992,15 +1697,25 @@
           <div style="display: flex; gap: 10px;">
             <input data-ui-placeholder="html_383" type="text" class="input-text" id="diff-tgt-input" placeholder="비교 대상 폴더...">
             <button class="btn btn-outline" onclick="browseFolder('diff-tgt-input')"><!--ui:html_384-->대상 폴더 선택</button>
-            <button class="btn btn-primary" onclick="runDiffAction()"><!--ui:html_385-->대조 비교 시작</button>
+            <button class="btn btn-primary" id="diff-start" onclick="runDiffAction()"><!--ui:html_385-->대조 비교 시작</button>
+            <button class="btn btn-outline" id="diff-cancel" onclick="cancelDiffAction()" data-ui-text="pdf_cancel" hidden>취소</button>
+          </div>
+          <div class="control-bar">
+            <label for="diff-mode" data-ui-text="diff_mode">비교 방식</label>
+            <select id="diff-mode" class="select-box">
+              <option value="auto" data-ui-text="diff_mode_auto">자동 · 폴더는 빠른 비교, ZIP은 전체 내용</option>
+              <option value="quick" data-ui-text="diff_mode_quick">빠른 비교</option>
+              <option value="full" data-ui-text="diff_mode_full">전체 내용 비교</option>
+            </select>
           </div>
         </div>
 
         <!-- Backup Diff Status Explanation Banner -->
         <div style="font-size: 12px; line-height: 1.6; margin-bottom: 12px; padding: 10px 14px; background: var(--surface-inset); border-left: 4px solid var(--primary); border-radius: 4px; border: 1px solid var(--border); border-left-width: 4px;">
           <div style="font-weight: 700; color: var(--navy); margin-bottom: 4px;"><!--ui:html_386-->📖 대조 비교 상태 구분 안내:</div>
-          <div>• <strong><!--ui:html_387-->🟢 일치:</strong><!--ui:html_388--> 두 폴더는 같은 상대 경로의 크기와 파일 앞·뒤 내용 표본을 대조합니다. ZIP 기준은 상대 경로와 크기를 대조합니다. 전체 본문 동일성은 미확인입니다.</div>
-          <div>• <strong><!--ui:html_389-->🟡 변경됨:</strong><!--ui:html_390--> 같은 상대 경로에서 크기나 내용 표본의 차이가 발견됐거나 파일 읽기에 실패했습니다. 상세 사유를 확인하세요.</div>
+          <div>• <strong><!--ui:html_387-->비교 범위:</strong><!--ui:html_388--> 빠른 비교는 큰 파일의 앞·뒤 표본을 확인하고 ZIP은 경로·크기만 확인합니다. 전체 내용 일치는 파일 전체를 읽은 항목에만 표시됩니다.</div>
+          <div>• <strong><!--ui:html_389-->변경과 판정 불가:</strong><!--ui:html_390--> 크기나 내용을 비교해 차이를 확인하면 변경으로 표시합니다. 읽기 오류, 중복 경로, 암호화, 한도 초과는 판정 불가로 표시합니다.</div>
+          <div data-ui-text="diff_limits">전체 내용 비교 한도는 항목당 2 GiB, 비교 쌍 합계 8 GiB입니다. ZIP은 압축을 풀지 않고 읽습니다.</div>
           <div>• <strong><!--ui:html_391-->🔴 누락:</strong><!--ui:html_392--> 기준 폴더(또는 백업)에는 존재하나 비교 대상 폴더에서 삭제되었거나 누락된 파일입니다. (복원 검토 대상)</div>
           <div>• <strong><!--ui:html_393-->🔵 신규:</strong><!--ui:html_394--> 비교 대상 폴더에 새롭게 추가되었거나 기준 백업본에는 없던 최신 파일입니다.</div>
         </div>
@@ -1021,7 +1736,10 @@
           <div class="diff-filter-bar" id="diff-filter-bar" style="display: flex; gap: 6px; padding: 8px 16px; background: var(--card-bg); border-bottom: 1px solid var(--border); align-items: center; flex-wrap: wrap;">
             <span style="font-size: 12px; font-weight: 600; color: var(--navy); margin-right: 4px;"><!--ui:html_398-->상태 필터:</span>
             <button class="btn btn-xs btn-primary diff-flt-btn" id="diff-flt-btn-ALL" onclick="setDiffStatusFilter('ALL')"><!--ui:html_399-->전체 (<span id="diff-cnt-ALL">0</span>)</button>
-            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-IDENTICAL" onclick="setDiffStatusFilter('IDENTICAL')"><!--ui:html_400-->🟢 일치 (<span id="diff-cnt-IDENTICAL">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-IDENTICAL" onclick="setDiffStatusFilter('IDENTICAL')"><!--ui:html_400-->전체 내용 일치 (<span id="diff-cnt-IDENTICAL">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-SAMPLE_MATCH" onclick="setDiffStatusFilter('SAMPLE_MATCH')"><span data-ui-text="diff_status_sample_match">표본 일치</span> (<span id="diff-cnt-SAMPLE_MATCH">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-SIZE_MATCH" onclick="setDiffStatusFilter('SIZE_MATCH')"><span data-ui-text="diff_status_size_match">경로·크기 일치</span> (<span id="diff-cnt-SIZE_MATCH">0</span>)</button>
+            <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-UNVERIFIED" onclick="setDiffStatusFilter('UNVERIFIED')"><span data-ui-text="diff_status_unverified">판정 불가</span> (<span id="diff-cnt-UNVERIFIED">0</span>)</button>
             <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-MODIFIED" onclick="setDiffStatusFilter('MODIFIED')"><!--ui:html_401-->🟡 변경 (<span id="diff-cnt-MODIFIED">0</span>)</button>
             <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-MISSING" onclick="setDiffStatusFilter('MISSING')"><!--ui:html_402-->🔴 대상 누락 (<span id="diff-cnt-MISSING">0</span>)</button>
             <button class="btn btn-xs btn-outline diff-flt-btn" id="diff-flt-btn-NEW_IN_TARGET" onclick="setDiffStatusFilter('NEW_IN_TARGET')"><!--ui:html_403-->🔵 대상 신규 (<span id="diff-cnt-NEW_IN_TARGET">0</span>)</button>
@@ -1086,9 +1804,9 @@
           </div>
         </div>
 
-        <!-- 2. 8개 메뉴별 상세 가이드 -->
+        <!-- 2. 메뉴별 상세 가이드 -->
         <div class="card">
-          <div class="card-title"><!--ui:html_421-->📖 8개 메뉴별 정밀 사용 안내서</div>
+          <div class="card-title"><!--ui:html_421-->📖 9개 메뉴 사용 안내서</div>
           <div style="font-size: 13px; line-height: 1.8; color: var(--text-muted);">
 
             <div class="help-section-card" style="margin-top: 8px;">
@@ -1145,10 +1863,10 @@
             </div>
 
             <div class="help-section-card">
-              <div class="help-section-title"><!--ui:html_460-->🛠️ 6. 파일 편의 도구 (이름변경 · 변환 · EXIF)</div>
+              <div class="help-section-title"><!--ui:html_460-->🛠️ 6. 파일 편의 도구</div>
               <div class="help-section-body">
-                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_461--> 대량 파일 일괄 이름 변경(Renamer), 이미지 포맷/크기 일괄 변환(Converter), 사진 촬영 상세 메타데이터 열람(EXIF Viewer)을 제공합니다.<br>
-                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_462--> 도구 탭 선택 → 폴더/파일 및 옵션 지정 → [변경 미리보기] 확인 → [일괄 변경 실행] 또는 [변환 시작].<br>
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_461--> 파일명 변경, 이미지 편집·변환, EXIF 확인, 인코딩 변환, 손상 파일 탐색, 프로젝트 수동 백업을 제공합니다.<br>
+                • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_462--> 상단에서 도구를 고르고 폴더·파일과 옵션을 지정하세요. 사진 편집은 이미지 크기·형식 변환 탭에 있습니다. 실행 전에 미리보기나 사전 점검 결과를 확인하세요.<br>
                 • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_463--> 파일명 변경 시 기존 파일과 이름 충돌이 감지되면 파일 유실을 막기 위해 [실행] 버튼이 자동으로 비활성화됩니다. 이미지 변환은 원본을 보존한 채 별도 폴더에 생성됩니다.
               </div>
             </div>
@@ -1156,17 +1874,36 @@
             <div class="help-section-card">
               <div class="help-section-title"><!--ui:html_464-->📊 7. 백업·폴더 대조 비교</div>
               <div class="help-section-body">
-                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_465--> 기준 폴더(Source) 또는 백업 ZIP 압축파일과 비교 대상 폴더(Target)의 파일 목록, 용량, 수정일시를 대조하여 일치, 변경, 누락, 신규 파일을 정밀 비교합니다.<br>
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_465--> 기준 폴더 또는 ZIP을 대상 폴더와 대조합니다. 경로·크기 일치, 표본 일치, 전체 내용 일치와 판정 불가를 구분합니다.<br>
                 • <strong><!--ui:html_425-->사용 순서:</strong><!--ui:html_466--> 기준 경로(폴더 또는 ZIP 파일) 및 비교 대상 폴더 지정 → [📊 대조 비교 시작] → 컬러 배지 상태 확인 → [CSV/JSON으로 내보내기].<br>
                 • <strong><!--ui:html_467-->정리 전후 폴더 구조 비교:</strong><!--ui:html_468--> 정리 전에 폴더와 필터를 지정하여 [새 기준 기록]을 누른 뒤 정리 후 [현재 상태 비교]로 추가·제거·변경·유지와 용량 증감을 확인합니다. 작업 이력으로 확인된 이동과 추정 이동을 구분합니다. 보호 정책이 변경되면 새 기준을 기록하세요.<br>
                 • <strong><!--ui:html_429-->주의 사항:</strong><!--ui:html_469--> 기준 기록은 앱이 실행되는 동안 유지되며 새 기록이 정상 완료될 때 교체됩니다. 접근 오류로 확인하지 못한 범위는 미확인이고 전체 증감 및 본문 동일성은 확정하지 않습니다. 두 폴더·ZIP 대조와 전후 구조 비교는 모두 읽기 전용입니다.
               </div>
             </div>
 
-            <div class="help-section-card">
-              <div class="help-section-title"><!--ui:html_470-->ℹ️ 8. 사용 설명서 &<!--ui:html_471--> 프로그램 정보</div>
+            <div class="help-section-card" id="manual-pdf">
+              <div class="help-section-title"><span data-ui-text="guide_pdf">8. PDF·문서 도구</span></div>
               <div class="help-section-body">
-                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_472--> JY File Cleaner의 전체 안전 보장 원칙, 8대 메뉴 상세 매뉴얼, 버전 정보, 기술 스택, 라이선스를 열람할 수 있는 공식 안내 공간입니다.<br>
+                <p><span data-ui-text="guide_pdf_scope">일반 작업은 비암호화 일반 PDF를 지원합니다. 양식·전자서명·첨부·활성 콘텐츠는 지원 범위 밖입니다. 링크·주석은 작업별로 제외되거나 입력이 차단됩니다. 화면에서 용량과 페이지 한도를 확인하세요.</span></p>
+                <ul>
+                  <li><strong><span data-ui-text="pdf_merge">PDF 합치기</span></strong> <span data-ui-text="guide_note_pdf_merge">목록 순서대로 일반 PDF를 합쳐 사본을 저장합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_rotate">PDF 페이지 회전</span></strong> <span data-ui-text="guide_note_pdf_rotate">전체 또는 지정 페이지를 현재 방향에서 시계 방향 90° 단위로 회전합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_split">PDF 나누기</span></strong> <span data-ui-text="guide_note_pdf_split">페이지별 또는 지정 구간별 PDF를 최대 200개까지 저장합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_edit">PDF 페이지 추출·삭제</span></strong> <span data-ui-text="guide_note_pdf_edit">1부터 시작하는 페이지 번호로 추출 또는 삭제한 사본을 만듭니다. 보안 가림은 지원 범위 밖입니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_photo_title">사진을 PDF로 변환</span></strong> <span data-ui-text="guide_note_pdf_photo_title">JPG·PNG를 지정한 순서로 사진당 한 쪽에 배치합니다. EXIF 방향을 보정하며 투명 영역은 흰색으로 합성합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_reorder">PDF 페이지 순서 변경</span></strong> <span data-ui-text="guide_note_pdf_reorder">페이지 번호 목록을 위아래로 움직여 모든 페이지가 한 번씩 들어간 사본을 만듭니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_compress">PDF 무손실 용량 줄이기</span></strong> <span data-ui-text="guide_note_pdf_compress">지원되는 PDF의 페이지 스트림을 무손실 압축합니다. 이미지 인코딩과 해상도를 유지하고 줄어든 경우에만 저장합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_render">PDF를 JPG·PNG로 변환</span></strong> <span data-ui-text="guide_note_pdf_render">일반 PDF의 지정 페이지 또는 전체를 페이지당 JPG·PNG 한 장으로 저장합니다. 최대 200쪽이며 JPG는 손실 인코딩을 사용합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_password">PDF 비밀번호 설정·제거</span></strong> <span data-ui-text="guide_note_pdf_password">일반 PDF에 AES-256 암호를 설정합니다. 지원되는 AES-256 PDF의 암호를 제거하려면 권한과 유효한 암호가 필요합니다.</span></li>
+                  <li><strong><span data-ui-text="pdf_text">PDF 텍스트 추출</span></strong> <span data-ui-text="guide_note_pdf_text">일반 PDF의 기존 텍스트를 복사하거나 TXT로 저장합니다. OCR은 지원 범위 밖이며 표·다단의 순서와 서식은 달라질 수 있습니다.</span></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="help-section-card">
+              <div class="help-section-title"><!--ui:html_470-->ℹ️ 9. 사용 설명서 및<!--ui:html_471--> 프로그램 정보</div>
+              <div class="help-section-body">
+                • <strong><!--ui:html_423-->기능 목적:</strong><!--ui:html_472--> 9개 메뉴의 사용법과 안전 정책, 프로그램 버전 및 라이선스를 확인합니다.<br>
                 • <strong><!--ui:html_473-->도움말 팝업:</strong><!--ui:html_474--> 화면 상단 헤더의 [❓ 도움말] 버튼을 누르면 언제든지 현재 보고 있는 메뉴의 6대 핵심 항목 안내가 즉시 팝업으로 제공됩니다.
               </div>
             </div>
@@ -1174,18 +1911,49 @@
           </div>
         </div>
 
+        <div class="card" id="manual-expanded">
+          <div class="card-title"><span data-ui-text="guide_expanded">문서·사진·파일 도구 찾아보기</span></div>
+            <details class="help-section-card">
+              <summary><span data-ui-text="guide_photo">사진·이미지 도구</span></summary>
+              <ul>
+                  <li><strong><span data-ui-text="stitch_title">사진 이어 붙이기</span></strong> <span data-ui-text="guide_note_stitch_title">JPG·PNG 사진을 가로 또는 세로로 배치합니다. 순서·정렬·여백을 확인한 뒤 사본을 저장합니다.</span></li>
+                  <li><strong><span data-ui-text="target_title">이미지 목표 용량 맞추기</span></strong> <span data-ui-text="guide_note_target_title">이미지 한 장의 목표 바이트를 정합니다. JPEG·WebP 품질과 선택한 크기 축소 범위에서 맞추며, PNG는 목표 도달을 보장하지 않습니다.</span></li>
+                  <li><strong><span data-ui-text="privacy_title">사진 개인정보 메타데이터 제거</span></strong> <span data-ui-text="guide_note_privacy_title">JPEG·WebP를 새 픽셀 이미지로 저장하고 지원되는 메타데이터 제거를 확인합니다. 사진에 보이는 정보와 파일명은 별도로 확인하세요.</span></li>
+                  <li><strong><span data-ui-text="photo_rotate_title">사진 일괄 회전</span></strong> <span data-ui-text="guide_note_photo_rotate_title">JPG·PNG·WebP 정지 사진의 EXIF 방향을 보정한 뒤 90°·180°·270° 회전한 사본을 저장합니다.</span></li>
+                  <li><strong><span data-ui-text="photo_crop_title">사진 일괄 자르기</span></strong> <span data-ui-text="guide_note_photo_crop_title">JPG·PNG·WebP 정지 사진의 비율과 기준 위치를 정하고 잘릴 영역을 확인한 뒤 저장합니다.</span></li>
+                  <li><strong><span data-ui-text="photo_watermark_title">사진 일괄 워터마크</span></strong> <span data-ui-text="guide_note_photo_watermark_title">JPG·PNG·WebP 정지 사진에 한영 문자 또는 PNG 로고를 넣고 위치·크기·불투명도를 확인합니다.</span></li>
+              </ul>
+            </details>
+            <details class="help-section-card">
+              <summary><span data-ui-text="guide_file">파일 편의 도구</span></summary>
+              <ul>
+                  <li><strong><span data-ui-text="encoding_title">텍스트 인코딩 변환</span></strong> <span data-ui-text="guide_note_encoding_title">TXT·CSV·TSV·LOG를 원문 미리보기 후 지정 인코딩의 사본으로 저장합니다. 이미 손실된 문자는 복구할 수 없습니다.</span></li>
+                  <li><strong><span data-ui-text="health_title">손상 파일 탐색</span></strong> <span data-ui-text="guide_note_health_title">지원 PDF·ZIP·DOCX·XLSX·PPTX 및 이미지의 구조를 읽기 전용으로 검사합니다. 검사 범위는 형식별로 다릅니다.</span></li>
+                  <li><strong><span data-ui-text="backup_title">프로젝트 수동 백업</span></strong> <span data-ui-text="guide_note_backup_title">원본 폴더·저장 위치·제외 목록을 확인한 뒤 상대 경로와 빈 폴더를 담은 ZIP64 지원 ZIP을 CRC·SHA-256 검증 후 저장합니다. NTFS 권한·대체 데이터 스트림·원본 타임스탬프 복원은 지원 범위 밖입니다.</span></li>
+              </ul>
+            </details>
+            <details class="help-section-card">
+              <summary><span data-ui-text="guide_other">검색·유사 사진·폴더 비교</span></summary>
+              <ul>
+                  <li><strong><span data-ui-text="guide_search_transfer">검색 결과를 도구로 전달</span></strong> <span data-ui-text="guide_note_guide_search_transfer">통합 파일 검색에서 호환 파일을 선택해 PDF·이미지·텍스트 인코딩·손상 검사 도구의 입력 목록으로 보냅니다. 실행은 각 도구에서 확인한 후 시작합니다.</span></li>
+                  <li><strong><span data-ui-text="guide_rotated_photos">회전 유사 사진 탐색</span></strong> <span data-ui-text="guide_note_guide_rotated_photos">유사 사진 탐색에서 회전 사진 포함을 켜면 90°·180°·270° 방향도 비교합니다. 대조 화면을 보고 보관할 사진을 결정하세요.</span></li>
+                  <li><strong><span data-ui-text="guide_zip_compare">ZIP·폴더 내용 비교</span></strong> <span data-ui-text="guide_note_guide_zip_compare">ZIP과 폴더 또는 두 폴더를 읽기 전용으로 대조합니다. 경로·크기, 표본, 전체 SHA-256 일치를 구분합니다. ZIP64·분할 ZIP은 비교 범위 밖입니다.</span></li>
+              </ul>
+            </details>
+        </div>
+
         <!-- 3. 프로그램 정보 및 라이선스 고지 -->
         <div class="card">
           <div class="card-title"><!--ui:html_475-->ℹ️ 프로그램 정보 및 라이선스 고지</div>
           <div style="font-size: 12px; color: var(--text-muted); line-height: 1.8;">
             <div><!--ui:html_476-->• 프로그램명: <strong>JY File Cleaner</strong></div>
-            <div><!--ui:html_477-->• 버전: <strong>v2.5.1</strong></div>
+            <div><!--ui:html_477-->• 버전: <strong>v2.6.0</strong></div>
             <div><!--ui:html_478-->• 개발자: <strong>JYrun</strong><!--ui:html_479--> (제작 표기: Developed by JYrun)</div>
             <div><!--ui:html_480-->• 공식 블로그: <strong>하늘구름그리고별</strong> (<a href="https://blog.naver.com/asdfgh1" onclick="event.preventDefault(); openExternalUrl('https://blog.naver.com/asdfgh1');" style="color: var(--primary); text-decoration: underline; cursor: pointer;">https://blog.naver.com/asdfgh1</a>)</div>
             <div style="margin-top: 8px; margin-bottom: 8px;">
               <button class="btn btn-primary btn-sm" onclick="openExternalUrl('https://blog.naver.com/asdfgh1')"><!--ui:html_482-->🌐 개발자 공식 블로그 방문 (하늘구름그리고별)</button>
             </div>
-            <div><!--ui:html_483-->• 대상 운영체제: <strong>Windows 10 / Windows 11</strong> (64-bit)</div>
+            <div><!--ui:html_483-->• 대상 운영체제: <span data-ui-text="guide_windows">64비트 Windows가 대상이며 Windows 10에서 확인했습니다. Windows 11 실기 검증은 진행 전입니다. 확장 도구는 기본 WebView2 화면에서 사용합니다.</span></div>
             <div><!--ui:html_484-->• 핵심 기술: Python 3.14 / pywebview (WebView2) / Pillow / hashlib SHA-256 / Windows Shell32 API</div>
             <div><!--ui:html_485-->• 안전 보호 메커니즘: Windows Recycle Bin 연동, OneDrive Cloud Sync Lock, Dry Run Pre-check</div>
             <div><!--ui:html_486-->• 라이선스: 무료 개인/업무용 배포판 (Freeware)</div>
@@ -1205,7 +1973,7 @@
         <span class="status-indicator" aria-hidden="true"></span>
         <span id="global-status-txt"><!--ui:html_489-->준비 완료</span>
       </div>
-      <div><!--ui:html_490-->개발자: JYrun | v2.5.1</div>
+      <div><!--ui:html_490-->개발자: JYrun | v2.6.0</div>
     </footer>
   </div>
 

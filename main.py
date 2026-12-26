@@ -1,4 +1,4 @@
-"""JY File Cleaner v2.5.1 — Main Entry Point.
+"""JY File Cleaner v2.6.0 — Main Entry Point.
 
 Developer: JYrun
 Supports modern pywebview Web UI (default) with automatic fallback to classic Tkinter GUI.
@@ -326,7 +326,7 @@ def run_gui():
         _, language, messages, _ = _language_state()
         prompt_title = f"JY File Cleaner v{__version__} — " + _ui_text(messages, language, "startup_notice", "안내")
         prompt_msg = (
-            "최신 웹 인터페이스(8개 메뉴 Fluent UI)를 사용하려면 'Microsoft Edge WebView2 런타임'이 필요합니다.\n\n"
+            "기본 인터페이스를 사용하려면 'Microsoft Edge WebView2 런타임'이 필요합니다.\n\n"
             "현재 PC에 WebView2 런타임이 설치되어 있지 않거나 감지되지 않았습니다.\n\n"
             "• [예(Y)] : 마이크로소프트 공식 WebView2 설치 페이지를 열고 다운로드합니다 (권장)\n"
             "• [아니오(N)] : 기본 레거시 GUI(Tkinter)로 계속 실행합니다"

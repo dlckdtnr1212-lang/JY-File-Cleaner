@@ -1,5 +1,5 @@
 /**
- * JY File Cleaner v2.5.1 — Frontend Application Logic
+ * JY File Cleaner v2.6.0 — Frontend Application Logic
  * Developer: JYrun
  */
 
@@ -169,6 +169,7 @@ function initPythonBridge() {
   installExternalCopy();
   installFolderSnapshot();
   const languageReady = initUiLanguage();
+  void languageReady.then(syncSearchToolTransfer);
 
   pywebview.api.get_init_paths()
     .then((paths) => {
@@ -396,6 +397,12 @@ async function initUiLanguage() {
       const bridgeStatus = document.getElementById('global-status-txt');
       if (bridgeStatus?.textContent === '준비 완료') bridgeStatus.textContent = uiText('web_009', '준비 완료');
       document.documentElement.lang = 'en';
+    } else {
+      uiMessages = Object.fromEntries(Object.entries(settings.messages)
+        .filter(([key]) => key.startsWith('search_tool_') || key.startsWith('health_') || key.startsWith('backup_')));
+      for (const element of document.querySelectorAll('[data-ui-text^="health_"]')) {
+        element.textContent = uiText(element.dataset.uiText, element.textContent);
+      }
     }
     select.disabled = save.disabled = false;
     save.onclick = async () => {
@@ -696,6 +703,7 @@ function refreshDashboardSummary(languageReady) {
 // 2. Navigation & View Switching
 // -------------------------------------------------------------
 function switchNav(navId, element) {
+  if (currentActiveNavId === 'pdf' && navId !== 'pdf') clearPdfPasswordFields();
   if (navId !== currentActiveNavId) document.querySelector('.content-area').scrollTop = 0;
   currentActiveNavId = navId;
   document.querySelectorAll('.nav-item').forEach((el) => {
@@ -718,9 +726,10 @@ function switchNav(navId, element) {
     cleaner: ['디스크·파일 정리', '검사 범위의 용량을 분석하고 정리할 항목을 확인합니다.'],
     downloads: ['스마트 파일 정리', '폴더를 선택하고 확장자별 이동 목적지를 확인합니다.'],
     duplicates: ['중복 파일 정밀 탐색', 'SHA-256 해시로 내용이 동일한 파일을 찾아 사본을 검토합니다.'],
-    photos: ['유사 사진 탐색', '시각적으로 유사한 사진을 비교하고 보존할 원본을 확인합니다.'],
-    tools: ['파일 편의 도구', '파일 이름 변경, 이미지 변환, 이미지 정보 확인 도구입니다.'],
-    diff: ['백업·폴더 비교', '두 폴더에서 같거나 다른 파일과 한쪽에만 있는 파일을 확인합니다.'],
+    photos: ['유사 사진 탐색', '시각적으로 비슷한 사진을 대조합니다. 필요하면 회전한 사본도 비교합니다.'],
+    tools: ['파일 편의 도구', '이름 변경, 사진 편집·정보 확인, 인코딩 변환, 손상 검사와 수동 백업을 실행합니다.'],
+    pdf: ['PDF·문서 도구', 'PDF의 페이지를 편집하고 사진 변환, 용량 줄이기, 텍스트 추출과 비밀번호 작업을 실행합니다.'],
+    diff: ['백업·폴더 비교', '폴더 두 곳 또는 ZIP과 폴더의 파일을 선택한 비교 방식으로 확인합니다.'],
     about: ['설명서 및 안전 정보', '사용 방법과 파일 처리 보호 정책을 확인합니다.'],
   };
   const [title, description] = pages[navId] || ['JY File Cleaner', ''];
@@ -734,6 +743,1726 @@ function switchNav(navId, element) {
   // 메뉴 전환 시 활성 검사 작업이 없는 경우 전역 상태 텍스트 즉시 정리
   if (!cleanerTimer && !dupTimer && !photoTimer) {
     setGlobalStatus('준비 완료');
+  }
+}
+
+const pdfMergeInputs = [];
+const pdfPhotoInputs = [];
+const stitchInputs = [];
+const privacyInputs = [];
+const photoRotationInputs = [];
+let photoRotationPreview = '';
+let stitchPreview = '';
+let pdfMergeBusy = false;
+let pdfMergeJob = '';
+let pdfSplitPreview = null;
+let pdfRenderPreview = null;
+let pdfEditPreview = null;
+let pdfOrderSourceId = '';
+let pdfOrderPreview = '';
+let pdfOrderPages = [];
+
+const pdfMergeErrors = {
+  count: 'PDF 파일을 2~32개 선택하세요.',
+  path: '올바른 PDF 파일과 저장 위치를 선택하세요.',
+  protected: '보호된 파일 또는 폴더는 사용할 수 없습니다.',
+  link: '링크, 정션 또는 일반 파일이 아닌 경로는 사용할 수 없습니다.',
+  changed: '입력 파일 또는 저장 폴더가 변경되었습니다. 다시 선택하세요.',
+  same: '같은 파일을 두 번 선택하거나 원본에 저장할 수 없습니다.',
+  exists: '이미 같은 이름의 파일이 있습니다. 다른 이름을 선택하세요.',
+  space: '저장 공간이 부족합니다.',
+  limit: '입력 128 MiB, 결과 1,000쪽 또는 문서 자원 한도를 초과했습니다.',
+  encrypted: '암호화된 PDF는 처리할 수 없습니다.',
+  unsupported: '양식, 서명, 첨부 또는 활성 요소가 있는 PDF는 처리할 수 없습니다.',
+  invalid: '손상되었거나 읽을 수 없는 PDF입니다.',
+  dependency: 'PDF 도구 구성 요소를 불러올 수 없습니다.',
+  password_dependency: 'PDF 암호화 구성 요소를 불러올 수 없습니다.',
+  password_length: '비밀번호를 UTF-8 기준 1~127바이트로 입력하세요.',
+  password_match: '비밀번호와 확인 입력이 일치하지 않습니다.',
+  password_wrong: 'PDF 비밀번호가 올바르지 않습니다.',
+  password_owner: '편집이 제한된 PDF입니다. 소유자 비밀번호를 입력하세요.',
+  password_authority: 'PDF 비밀번호를 제거할 권한이 있는지 확인하세요.',
+  password_format: '비밀번호 제거는 AES-256 R5 또는 R6 PDF에서 지원합니다.',
+  password_storage: '암호 없는 사본은 접근 권한을 적용할 수 있는 로컬 드라이브에 저장하세요.',
+  password_verify: '암호 상태 또는 문서 내용이 일치하는지 확인하지 못했습니다.',
+  text_limit: '텍스트 추출 한도를 초과했습니다. 페이지 범위를 줄이세요.',
+  text_features: '지원하지 않는 PDF 스트림 또는 양식 구조가 있습니다.',
+  text_none: '복사하거나 저장할 텍스트가 없습니다.',
+  text_verify: '저장할 TXT 내용을 검증하지 못했습니다.',
+  text_clipboard: '클립보드에 텍스트를 복사할 수 없습니다.',
+  encoding_path: '텍스트 파일과 사본 저장 위치를 확인하세요.',
+  encoding_format: 'TXT·CSV·TSV·LOG 형식을 사용하고, 사본은 원본 확장자로 저장하세요.',
+  encoding_choice: '지원하는 원본과 대상 인코딩을 선택하세요.',
+  encoding_choose: 'BOM이 없습니다. 원본 인코딩을 직접 선택한 뒤 미리보기를 확인하세요.',
+  encoding_bom_unsupported: 'UTF-32 BOM은 지원하지 않습니다.',
+  encoding_bom_mismatch: '원본 BOM이 선택한 인코딩과 일치하지 않습니다.',
+  encoding_bom_duplicate: '원본 시작 부분에 BOM이 중복되어 있습니다.',
+  encoding_decode: '선택한 원본 인코딩으로 파일을 읽을 수 없습니다.',
+  encoding_encode: '대상 인코딩으로 표현할 수 없는 문자가 있습니다.',
+  encoding_roundtrip: '인코딩 왕복에서 원본 바이트 또는 문자가 일치하지 않습니다.',
+  encoding_binary: '바이너리 서명 또는 텍스트로 허용하지 않는 제어문자가 있습니다.',
+  encoding_limit: '입력 바이트, 문자 수 또는 출력 바이트 한도를 초과했습니다.',
+  encoding_verify: '저장한 사본의 바이트를 검증하지 못했습니다.',
+  busy: 'PDF 작업이 이미 진행 중입니다.',
+  missing: 'PDF 작업을 찾을 수 없습니다.',
+  io: '파일을 열거나 저장할 수 없습니다. 경로 및 권한을 확인하세요.',
+  angle: '회전 각도는 90°, 180°, 270° 중 하나를 선택하세요.',
+  page_range: '문서 범위 안에서 1부터 시작하는 페이지 번호를 입력하세요. 예: 1, 3-5',
+  split_overlap: '중복되거나 겹치는 구간이 있습니다.',
+  split_order: '구간을 페이지 번호가 작은 순서대로 입력하세요.',
+  split_count: '한 번에 최대 200개의 PDF를 저장할 수 있습니다.',
+  page_operation: '추출 또는 삭제를 선택하세요.',
+  page_order: '원본 페이지를 빠짐없이 한 번씩 포함해야 합니다.',
+  compress_features: '링크·주석·북마크가 있거나 구조 보존을 확인할 수 없는 PDF입니다.',
+  compress_verify: '압축 전후 문서의 내용과 구조가 일치하는지 확인하지 못했습니다.',
+  render_dependency: 'Windows PDF 렌더러를 불러올 수 없습니다.',
+  render_runtime: '현재 실행 중인 CLR에서 Windows PDF 렌더러를 사용할 수 없습니다.',
+  render_native: 'Windows PDF 렌더러가 문서 또는 페이지를 읽지 못했습니다.',
+  render_count: '한 번에 최대 200쪽을 이미지로 저장할 수 있습니다.',
+  render_format: 'JPG 또는 PNG를 선택하세요.',
+  render_scale: '기본, 150% 또는 200% 해상도를 선택하세요.',
+  render_limit: '페이지 픽셀 수 또는 출력 파일 용량이 처리 한도를 초과했습니다.',
+  render_verify: '저장할 이미지의 크기나 형식을 확인하지 못했습니다.',
+  empty_pdf: '모든 페이지를 삭제할 수 없습니다. 저장할 페이지가 한 쪽 이상 필요합니다.',
+  photo_count: '사진을 1~32개 선택하세요.',
+  photo_format: '한 장으로 된 JPG·JPEG·PNG 파일을 선택하세요.',
+  photo_invalid: '손상되었거나 읽을 수 없는 JPG·PNG 사진입니다.',
+  photo_limit: '사진 입력 크기, 픽셀 수 또는 PDF 출력 한도를 초과했습니다.',
+  stitch_count: '사진을 2~32장 선택하세요.',
+  stitch_format: '확장자와 실제 형식이 일치하는 JPG·JPEG·PNG 사진을 선택하세요.',
+  stitch_frames: '여러 프레임이 있는 사진은 이어 붙일 수 없습니다.',
+  stitch_invalid: '손상되었거나 읽을 수 없는 사진입니다.',
+  stitch_path: '올바른 사진 파일과 저장 위치를 선택하세요.',
+  stitch_options: '방향, 정렬, 배경, 저장 형식과 0~256 px 사이의 정수 여백을 확인하세요.',
+  stitch_output: '선택한 저장 형식과 같은 확장자를 사용하세요.',
+  stitch_limit: '입력 또는 결과 크기 한도를 초과했습니다. 사진 수나 크기, 여백을 줄이세요.',
+  stitch_verify: '이어 붙인 사진을 검증하지 못했습니다.',
+  stitch_dependency: '이미지 처리 구성 요소를 불러올 수 없습니다.',
+  target_value: '0보다 크고 32 MB 이하인 목표 용량을 입력하세요. 소수점 아래 세 자리까지 입력할 수 있습니다.',
+  target_options: 'JPEG 또는 WebP 저장 형식과 축소 옵션을 확인하세요.',
+  target_path: '입력 이미지와 저장 위치를 확인하세요.',
+  target_format: '확장자와 실제 형식이 일치하는 JPG·PNG·WebP 이미지를 선택하세요.',
+  target_frames: '여러 프레임이 있는 이미지는 처리할 수 없습니다.',
+  target_invalid: '손상되었거나 읽을 수 없는 이미지입니다.',
+  target_limit: '입력 파일 크기나 픽셀 한도를 초과했거나 메모리가 부족합니다.',
+  target_output: '선택한 JPEG 또는 WebP 형식과 일치하는 확장자를 사용하세요.',
+  target_unmet_fixed: '현재 해상도에서 최소 품질까지 시도했지만 목표 용량을 맞추지 못했습니다. 결과를 저장하지 않았습니다.',
+  target_unmet: '허용한 품질과 해상도 안에서 목표 용량을 맞추지 못했습니다. 결과를 저장하지 않았습니다.',
+  target_dependency: '선택한 이미지 형식을 처리할 구성 요소를 사용할 수 없습니다.',
+  target_encode: '이미지를 다시 인코딩하지 못했습니다.',
+  target_verify: '저장할 이미지의 크기, 내용 또는 용량을 검증하지 못했습니다.',
+  privacy_count: 'JPEG·WebP 사진을 1~32장 선택하세요.',
+  privacy_path: '입력 사진과 저장 폴더를 확인하세요.',
+  privacy_format: '확장자와 실제 형식이 일치하는 JPEG·WebP 사진을 선택하세요.',
+  privacy_frames: '여러 프레임이 있는 사진은 처리할 수 없습니다.',
+  privacy_invalid: '손상되었거나 읽을 수 없는 사진입니다.',
+  privacy_limit: '입력 사진 또는 결과 크기가 처리 한도를 초과했습니다.',
+  privacy_icc: '선택한 ICC 보존 정책을 검증하지 못했습니다.',
+  privacy_verify: '메타데이터 제거 결과 또는 사진 구조를 검증하지 못했습니다.',
+  privacy_dependency: '선택한 이미지 형식을 처리할 구성 요소를 사용할 수 없습니다.',
+  privacy_name: '같은 결과 파일명이 있습니다. 파일을 나누어 처리하세요.',
+  rotate_count: 'JPG·PNG·WebP 사진을 1~32장 선택하세요.',
+  rotate_path: '입력 사진과 사본 저장 폴더를 확인하세요.',
+  rotate_format: '확장자와 실제 형식이 일치하는 JPG·PNG·WebP 사진을 선택하세요.',
+  rotate_frames: '여러 프레임이 있는 사진은 회전할 수 없습니다.',
+  rotate_invalid: '손상되었거나 읽을 수 없는 사진입니다.',
+  rotate_limit: '입력 사진 또는 결과가 처리 한도를 초과했습니다.',
+  rotate_dependency: '선택한 이미지 형식을 처리할 구성 요소를 사용할 수 없습니다.',
+  rotate_name: '같은 결과 파일명이 있습니다. 파일을 나누어 처리하세요.',
+  rotate_icc: '선택한 ICC 보존 정책을 검증하지 못했습니다.',
+  rotate_verify: '회전 방향, 크기 또는 저장된 이미지 데이터를 검증하지 못했습니다.',
+  crop_ratio: '가로·세로 비율을 1~16,000 사이의 정수로 입력하세요.',
+  crop_anchor: '자르기 기준 위치를 선택하세요.',
+  crop_bounds: '이 비율은 사진에서 한 픽셀 이상의 자르기 영역을 만들 수 없습니다.',
+  crop_frames: '여러 프레임이 있는 사진은 자를 수 없습니다.',
+  crop_verify: '자르기 위치, 치수 또는 저장된 이미지 데이터를 검증하지 못했습니다.',
+  watermark_options: '워터마크의 위치, 크기, 불투명도, 여백 또는 색상을 확인하세요.',
+  watermark_text: '워터마크 문자를 한 줄로 1~80자 입력하세요.',
+  watermark_font: '워터마크에 사용할 Windows 글꼴을 불러오지 못했습니다.',
+  watermark_glyph: '사용 가능한 Windows 글꼴이 입력한 문자를 모두 지원하지 않습니다.',
+  watermark_logo: 'PNG 로고 파일을 선택하세요.',
+  watermark_frames: '여러 프레임이 있는 사진이나 로고는 사용할 수 없습니다.',
+  watermark_empty: '현재 설정에서 보이는 워터마크가 없습니다.',
+  watermark_bounds: '워터마크가 사진에 들어가지 않습니다. 크기, 여백 또는 문자를 조절하세요.',
+  watermark_depth: '픽셀 정밀도 보존을 위해 16비트 이상 이미지는 워터마크를 적용할 수 없습니다.',
+  watermark_profile: 'RGB 워터마크 사본에 원본 색상 프로파일을 유지할 수 없습니다. ICC 보존 설정을 확인하세요.',
+  watermark_verify: '워터마크의 위치, 합성 픽셀 또는 저장 결과를 검증하지 못했습니다.',
+};
+
+function pdfMergeStatus(text) {
+  document.getElementById('pdf-status').textContent = text;
+}
+
+function pdfMergeError(code, file) {
+  if (code === 'path') {
+    const card = document.getElementById('pdf-job-controls').parentElement.id;
+    if (card === 'stitch-card') code = 'stitch_path';
+    if (card === 'target-card') code = 'target_path';
+    if (card === 'privacy-card') code = 'privacy_path';
+    if (card === 'text-encoding-card') code = 'encoding_path';
+    if (['photo-rotate-card', 'photo-crop-card', 'photo-watermark-card'].includes(card)) code = 'rotate_path';
+  }
+  const sharedImageError = /^(?:crop|watermark)_(count|format|invalid|limit|dependency|name|icc)$/.exec(code);
+  if (sharedImageError) code = 'rotate_' + sharedImageError[1];
+  const message = uiText('pdf_err_' + code, pdfMergeErrors[code] || pdfMergeErrors.io);
+  pdfMergeStatus(file ? file + ' · ' + message : message);
+}
+
+function renderPdfOrderedInputs(prefix, inputs, minimum, changed, ordered = true) {
+  const output = document.getElementById(prefix + '-output');
+  const list = document.getElementById(prefix + '-inputs');
+  const add = document.getElementById(prefix + '-add');
+  list.replaceChildren();
+  inputs.forEach((path, index) => {
+    const item = document.createElement('li');
+    const row = document.createElement('div');
+    row.className = 'pdf-merge-row';
+    const name = document.createElement('span');
+    name.className = 'pdf-merge-path';
+    name.textContent = path;
+    row.append(name);
+    const controls = [
+      ['pdf_up', '위로', index - 1, index === 0],
+      ['pdf_down', '아래로', index + 1, index === inputs.length - 1],
+      ['pdf_remove', '제거', -1, false],
+    ];
+    for (const [key, label, to, disabled] of (ordered ? controls : controls.slice(-1))) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-outline';
+      button.textContent = uiText(key, label);
+      button.setAttribute('aria-label', button.textContent + ' · ' + path.split(/[\\/]/).at(-1));
+      button.disabled = pdfMergeBusy || disabled;
+      button.onclick = () => {
+        inputs.splice(index, 1);
+        if (to >= 0) inputs.splice(to, 0, path);
+        if (changed) changed();
+        pdfMergeStatus('');
+        renderPdfMergeInputs();
+        const itemIndex = to < 0 ? Math.min(index, inputs.length - 1) : to;
+        const next = list.children[itemIndex];
+        (next?.querySelector('button:not([disabled])') || add).focus();
+      };
+      row.append(button);
+    }
+    item.append(row);
+    list.append(item);
+  });
+  add.disabled = pdfMergeBusy;
+  document.getElementById(prefix + '-save').disabled = pdfMergeBusy;
+  document.getElementById(prefix + '-start').disabled =
+    pdfMergeBusy || inputs.length < minimum || !output.value;
+}
+
+function renderPdfMergeInputs() {
+  renderPdfOrderedInputs('pdf', pdfMergeInputs, 2);
+  renderPdfOrderedInputs('pdf-photo', pdfPhotoInputs, 1);
+  document.getElementById('pdf-cancel').hidden = !pdfMergeJob;
+  renderPdfRotationControls();
+  renderPdfSplitControls();
+  renderPdfImageControls();
+  renderPdfEditControls();
+  renderPdfOrderControls();
+  renderPdfCompressionControls();
+  renderPdfPasswordControls();
+  renderPdfTextControls();
+  renderTextEncodingControls();
+  renderFileHealthControls();
+  renderStitchControls();
+  renderTargetControls();
+  renderPdfOrderedInputs('privacy', privacyInputs, 1, resetPrivacyResult, false);
+  document.getElementById('privacy-keep-icc').disabled = pdfMergeBusy;
+  renderPhotoRotationControls();
+  renderPhotoCropControls();
+  renderPhotoWatermarkControls();
+}
+
+function renderPdfRotationControls() {
+  const scope = document.getElementById('pdf-rotate-scope').value;
+  document.getElementById('pdf-rotate-range').hidden = scope !== 'selected';
+  for (const field of ['open', 'save', 'scope', 'pages', 'angle']) {
+    document.getElementById('pdf-rotate-' + field).disabled = pdfMergeBusy;
+  }
+  document.getElementById('pdf-rotate-start').disabled = pdfMergeBusy ||
+    !document.getElementById('pdf-rotate-source').value ||
+    !document.getElementById('pdf-rotate-output').value;
+}
+
+function showPdfJobControls(card) {
+  const controls = document.getElementById('pdf-job-controls');
+  if (controls.parentElement.id !== card) document.getElementById(card).append(controls);
+  const labels = {
+    'stitch-card': ['stitch_progress', '사진 이어 붙이기 진행률'],
+    'target-card': ['target_progress', '목표 용량 작업 진행률'],
+    'privacy-card': ['privacy_progress', '메타데이터 제거 진행률'],
+    'photo-rotate-card': ['photo_rotate_progress', '사진 일괄 회전 진행률'],
+    'photo-crop-card': ['photo_crop_progress', '사진 일괄 자르기 진행률'],
+    'photo-watermark-card': ['photo_watermark_progress', '사진 일괄 워터마크 진행률'],
+  };
+  document.getElementById('pdf-progress').setAttribute('aria-label',
+    uiText(...(labels[card] || ['pdf_progress_label', 'PDF 작업 진행률'])));
+}
+
+async function choosePdfMergePaths(save, photos = false) {
+  if (pdfMergeBusy) return;
+  const inputs = photos ? pdfPhotoInputs : pdfMergeInputs;
+  showPdfJobControls(photos ? 'pdf-photo-card' : 'pdf-merge-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = photos
+      ? await pywebview.api.choose_pdf_paths(save, false, false, '', true)
+      : await pywebview.api.choose_pdf_paths(save);
+    if (save && result.path) {
+      document.getElementById(photos ? 'pdf-photo-output' : 'pdf-output').value = result.path;
+    } else if (!save && result.paths?.length) {
+      const known = new Set(inputs.map(path => path.toLowerCase()));
+      const incoming = result.paths.filter(path => {
+        const key = path.toLowerCase();
+        if (known.has(key)) return false;
+        known.add(key);
+        return true;
+      });
+      if (photos && incoming.length !== result.paths.length) {
+        pdfMergeError('same');
+        return;
+      }
+      if (inputs.length + incoming.length > 32) {
+        pdfMergeError(photos ? 'photo_count' : 'count');
+        return;
+      }
+      inputs.push(...incoming);
+    }
+    pdfMergeStatus('');
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+async function choosePdfRotationPath(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-rotate-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(save, true);
+    if (result.path) {
+      document.getElementById(save ? 'pdf-rotate-output' : 'pdf-rotate-source').value = result.path;
+      pdfMergeStatus('');
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function startPdfMerge() {
+  const destination = document.getElementById('pdf-output').value;
+  return runPdfJob('pdf-merge-card', pdfMergeInputs.length,
+    () => pywebview.api.start_pdf_merge([...pdfMergeInputs], destination));
+}
+
+function startPdfPhotos() {
+  const destination = document.getElementById('pdf-photo-output').value;
+  return runPdfJob('pdf-photo-card', pdfPhotoInputs.length,
+    () => pywebview.api.start_photos_to_pdf([...pdfPhotoInputs], destination));
+}
+
+function startPdfRotation() {
+  const source = document.getElementById('pdf-rotate-source').value;
+  const destination = document.getElementById('pdf-rotate-output').value;
+  const angle = Number(document.getElementById('pdf-rotate-angle').value);
+  const selection = document.getElementById('pdf-rotate-scope').value === 'all'
+    ? null : document.getElementById('pdf-rotate-pages').value;
+  return runPdfJob('pdf-rotate-card', 1,
+    () => pywebview.api.start_pdf_rotation(source, destination, angle, selection));
+}
+
+function renderPdfSplitControls() {
+  document.getElementById('pdf-split-range').hidden =
+    document.getElementById('pdf-split-mode').value !== 'ranges';
+  for (const field of ['open', 'save', 'mode', 'ranges']) {
+    document.getElementById('pdf-split-' + field).disabled = pdfMergeBusy;
+  }
+  document.getElementById('pdf-split-preview').disabled = pdfMergeBusy ||
+    !document.getElementById('pdf-split-source').value ||
+    !document.getElementById('pdf-split-folder').value;
+  document.getElementById('pdf-split-start').disabled = pdfMergeBusy || !pdfSplitPreview;
+}
+
+function renderPdfSplitRows(id, rows) {
+  const list = document.getElementById(id);
+  list.replaceChildren();
+  for (const row of rows) {
+    const item = document.createElement('li');
+    const range = row.first === row.last ? String(row.first) : row.first + '–' + row.last;
+    item.textContent = uiText('pdf_split_row', '{name} · {range}쪽', { name: row.name, range });
+    list.append(item);
+  }
+  list.hidden = rows.length === 0;
+}
+
+function resetPdfSplitPreview() {
+  pdfSplitPreview = null;
+  renderPdfSplitRows('pdf-split-outputs', []);
+  renderPdfSplitRows('pdf-split-pending', []);
+  for (const field of ['count', 'result', 'temp']) {
+    document.getElementById('pdf-split-' + field).textContent = '';
+  }
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'pdf-split-card') pdfMergeStatus('');
+  renderPdfSplitControls();
+}
+
+async function choosePdfSplitPath(folder) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-split-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(folder, false, true);
+    if (result.path) {
+      document.getElementById(folder ? 'pdf-split-folder' : 'pdf-split-source').value = result.path;
+      resetPdfSplitPreview();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewPdfSplit() {
+  if (pdfMergeBusy) return;
+  const source = document.getElementById('pdf-split-source').value;
+  const folder = document.getElementById('pdf-split-folder').value;
+  const selection = document.getElementById('pdf-split-mode').value === 'pages'
+    ? null : document.getElementById('pdf-split-ranges').value;
+  resetPdfSplitPreview();
+  return runPdfJob('pdf-split-card', 1,
+    () => pywebview.api.preview_pdf_split(source, folder, selection), 'preview');
+}
+
+function startPdfSplit() {
+  if (pdfMergeBusy || !pdfSplitPreview) return;
+  const { id, total } = pdfSplitPreview;
+  return runPdfJob('pdf-split-card', total, () => pywebview.api.start_pdf_split(id), 'split');
+}
+
+function showPdfSplitResult(result) {
+  const outcome = {
+    done: ['pdf_split_done', '나누기를 완료했습니다.'],
+    cancelled: ['pdf_split_cancelled', '나누기를 중단했습니다.'],
+    failed: ['pdf_split_failed', '나누기 중 오류가 발생했습니다.'],
+  }[result.status];
+  const counts = uiText('pdf_split_totals', '저장 {completed}개 · 미완료 {pending}개',
+    { completed: result.completed, pending: result.pending.length });
+  document.getElementById('pdf-split-result').textContent = uiText(...outcome) + ' ' + counts;
+  renderPdfSplitRows('pdf-split-pending', result.pending);
+  document.getElementById('pdf-split-temp').textContent = pdfTemporaryMessage(result.temporary);
+}
+
+function pdfTemporaryMessage(temporary) {
+  const lines = {
+    none: ['pdf_split_temp_none', '남은 임시 파일이 없습니다.'],
+    retained: ['pdf_split_temp_retained', '임시 파일이 남아 있습니다. {path}'],
+    unknown: ['pdf_split_temp_unknown', '임시 파일 정리 여부를 확인할 수 없습니다. {path}'],
+  };
+  const [key, fallback] = lines[temporary.state];
+  return uiText(key, fallback, { path: temporary.path });
+}
+
+function renderPdfImageControls() {
+  const field = name => document.getElementById('pdf-render-' + name);
+  const ranges = field('mode').value === 'ranges';
+  field('range').hidden = !ranges;
+  for (const name of ['open', 'save', 'mode', 'ranges', 'format', 'scale']) field(name).disabled = pdfMergeBusy;
+  field('preview').disabled = pdfMergeBusy || !field('source').value || !field('folder').value ||
+    (ranges && !field('ranges').value.trim());
+  field('start').disabled = pdfMergeBusy || !pdfRenderPreview;
+}
+
+function renderPdfImageRows(id, rows) {
+  const list = document.getElementById('pdf-render-' + id);
+  list.replaceChildren(...rows.map(row => {
+    const item = document.createElement('li');
+    item.textContent = uiText(row.estimated ? 'pdf_render_row_estimate' : 'pdf_render_row_actual', row.estimated
+      ? '{page}쪽 · {name} · 예상 {width} × {height} px' : '{page}쪽 · {name} · 실제 {width} × {height} px', row);
+    return item;
+  }));
+  list.hidden = !rows.length;
+}
+
+function resetPdfImagePreview() {
+  pdfRenderPreview = null;
+  for (const list of ['outputs', 'saved', 'pending']) renderPdfImageRows(list, []);
+  for (const name of ['review', 'result']) document.getElementById('pdf-render-' + name).hidden = true;
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'pdf-render-card') pdfMergeStatus('');
+  renderPdfImageControls();
+}
+
+async function choosePdfImagePath(folder) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-render-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(folder, false, false, 'render');
+    if (result.path) {
+      document.getElementById(folder ? 'pdf-render-folder' : 'pdf-render-source').value = result.path;
+      resetPdfImagePreview();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewPdfImages() {
+  if (pdfMergeBusy) return;
+  const value = name => document.getElementById('pdf-render-' + name).value;
+  resetPdfImagePreview();
+  return runPdfJob('pdf-render-card', 1, () => pywebview.api.preview_pdf_images(
+    value('source'), value('folder'), value('mode') === 'all' ? null : value('ranges'),
+    value('format'), Number(value('scale'))), 'render');
+}
+
+function startPdfImages() {
+  if (pdfMergeBusy || !pdfRenderPreview) return;
+  const { id, total } = pdfRenderPreview;
+  pdfRenderPreview = null;
+  return runPdfJob('pdf-render-card', total, () => pywebview.api.start_pdf_images(id), 'render');
+}
+
+function showPdfImageResult(result) {
+  const label = { done: ['pdf_render_done', '이미지 사본을 저장했습니다.'],
+    cancelled: ['pdf_render_cancelled', '이미지 변환을 취소했습니다. 완료 파일은 유지됩니다.'],
+    failed: ['pdf_render_failed', '이미지 변환이 중단되었습니다.'] }[result.status];
+  const counts = uiText('pdf_split_totals', '저장 {completed}개 · 미완료 {pending}개',
+    { completed: result.completed, pending: result.pending.length });
+  document.getElementById('pdf-render-summary').textContent = uiText(...label) + ' ' + counts;
+  renderPdfImageRows('saved', result.saved);
+  renderPdfImageRows('pending', result.pending);
+  document.getElementById('pdf-render-saved-label').hidden = !result.saved.length;
+  document.getElementById('pdf-render-pending-label').hidden = !result.pending.length;
+  document.getElementById('pdf-render-temporary').textContent = pdfTemporaryMessage(result.temporary);
+  document.getElementById('pdf-render-result').hidden = false;
+}
+
+function renderPdfEditControls() {
+  const removing = document.getElementById('pdf-edit-mode').value === 'delete';
+  document.getElementById('pdf-edit-range-label').textContent = removing
+    ? uiText('pdf_edit_delete_pages', '삭제할 페이지 (사본에서 제외)')
+    : uiText('pdf_edit_extract_pages', '추출할 페이지');
+  const start = document.getElementById('pdf-edit-start');
+  start.textContent = removing
+    ? uiText('pdf_edit_save_delete', '삭제 반영 사본 저장')
+    : uiText('pdf_edit_save_extract', '추출 사본 저장');
+  start.disabled = pdfMergeBusy || !pdfEditPreview;
+  for (const field of ['open', 'save', 'mode', 'selection']) {
+    document.getElementById('pdf-edit-' + field).disabled = pdfMergeBusy;
+  }
+  document.getElementById('pdf-edit-preview-button').disabled = pdfMergeBusy ||
+    !document.getElementById('pdf-edit-source').value ||
+    !document.getElementById('pdf-edit-output').value;
+}
+
+function resetPdfEditPreview() {
+  pdfEditPreview = null;
+  document.getElementById('pdf-edit-review').hidden = true;
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'pdf-edit-card') pdfMergeStatus('');
+  renderPdfEditControls();
+}
+
+async function choosePdfEditPath(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-edit-card');
+  const operation = document.getElementById('pdf-edit-mode').value;
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(save, false, false, operation);
+    if (result.path) {
+      document.getElementById(save ? 'pdf-edit-output' : 'pdf-edit-source').value = result.path;
+      resetPdfEditPreview();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function compactPdfPages(pages) {
+  const ranges = [];
+  for (let index = 0; index < pages.length; index++) {
+    const first = pages[index];
+    while (pages[index + 1] === pages[index] + 1) index++;
+    const last = pages[index];
+    ranges.push(first === last ? String(first) : first + '–' + last);
+  }
+  return ranges.join(', ');
+}
+
+function showPdfEditPreview(result) {
+  const selected = compactPdfPages(result.selected);
+  document.getElementById('pdf-edit-review-selected').textContent = result.operation === 'delete'
+    ? uiText('pdf_edit_review_delete', '삭제할 페이지 (사본에서 제외) · {range}', { range: selected })
+    : uiText('pdf_edit_review_extract', '추출할 페이지 · {range}', { range: selected });
+  document.getElementById('pdf-edit-review-saved').textContent =
+    uiText('pdf_edit_review_saved', '실제로 저장할 원본 페이지 · {range} ({count}쪽)',
+      { range: compactPdfPages(result.saved), count: result.pages });
+  document.getElementById('pdf-edit-review-file').textContent =
+    uiText('pdf_edit_review_file', '결과 파일명 · {name}', { name: result.name });
+  document.getElementById('pdf-edit-review').hidden = false;
+}
+
+function previewPdfPageEdit() {
+  if (pdfMergeBusy) return;
+  const source = document.getElementById('pdf-edit-source').value;
+  const destination = document.getElementById('pdf-edit-output').value;
+  const operation = document.getElementById('pdf-edit-mode').value;
+  const selection = document.getElementById('pdf-edit-selection').value;
+  resetPdfEditPreview();
+  return runPdfJob('pdf-edit-card', 1,
+    () => pywebview.api.preview_pdf_page_edit(source, destination, operation, selection), 'edit');
+}
+
+function startPdfPageEdit() {
+  if (pdfMergeBusy || !pdfEditPreview) return;
+  const id = pdfEditPreview;
+  return runPdfJob('pdf-edit-card', 1, () => pywebview.api.start_pdf_page_edit(id), 'edit-save');
+}
+
+function renderPdfOrderControls() {
+  const field = name => document.getElementById('pdf-reorder-' + name);
+  const index = field('pages').selectedIndex;
+  field('open').disabled = field('save').disabled = pdfMergeBusy;
+  field('inspect').disabled = pdfMergeBusy || !field('source').value;
+  field('pages').disabled = pdfMergeBusy || !pdfOrderSourceId;
+  field('up').disabled = pdfMergeBusy || index <= 0;
+  field('down').disabled = pdfMergeBusy || index < 0 || index >= pdfOrderPages.length - 1;
+  field('restore').disabled = pdfMergeBusy || pdfOrderPages.every((number, position) => number === position + 1);
+  field('preview').disabled = pdfMergeBusy || !pdfOrderSourceId || !field('output').value;
+  field('start').disabled = pdfMergeBusy || !pdfOrderPreview;
+}
+
+function resetPdfOrderPreview() {
+  pdfOrderPreview = '';
+  document.getElementById('pdf-reorder-review').hidden = true;
+  renderPdfOrderControls();
+}
+
+function showPdfOrderPages(index = 0) {
+  const pages = document.getElementById('pdf-reorder-pages');
+  pages.replaceChildren(...pdfOrderPages.map(number => new Option(
+    uiText('pdf_reorder_page', '원본 {number}쪽', { number }), String(number))));
+  pages.selectedIndex = pdfOrderPages.length ? index : -1;
+  resetPdfOrderPreview();
+}
+
+function resetPdfOrderSource() {
+  pdfOrderSourceId = '';
+  pdfOrderPages = [];
+  showPdfOrderPages();
+}
+
+function movePdfPage(offset) {
+  const list = document.getElementById('pdf-reorder-pages');
+  const index = list.selectedIndex;
+  const next = index + offset;
+  if (pdfMergeBusy || index < 0 || next < 0 || next >= pdfOrderPages.length) return;
+  [pdfOrderPages[index], pdfOrderPages[next]] = [pdfOrderPages[next], pdfOrderPages[index]];
+  showPdfOrderPages(next);
+  list.focus();
+}
+
+function restorePdfOrder() {
+  if (pdfMergeBusy) return;
+  pdfOrderPages = Array.from({ length: pdfOrderPages.length }, (_, index) => index + 1);
+  showPdfOrderPages();
+}
+
+async function choosePdfOrderPath(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-reorder-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  let inspect = false;
+  try {
+    const result = await pywebview.api.choose_pdf_paths(save, false, false, 'reorder');
+    if (result.path) {
+      document.getElementById(save ? 'pdf-reorder-output' : 'pdf-reorder-source').value = result.path;
+      if (save) resetPdfOrderPreview();
+      else inspect = true;
+      pdfMergeStatus('');
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+  if (inspect) return inspectPdfOrder();
+}
+
+function inspectPdfOrder() {
+  if (pdfMergeBusy) return;
+  const source = document.getElementById('pdf-reorder-source').value;
+  resetPdfOrderSource();
+  return runPdfJob('pdf-reorder-card', 1, () => pywebview.api.inspect_pdf_page_order(source), 'order-source');
+}
+
+function previewPdfOrder() {
+  if (pdfMergeBusy || !pdfOrderSourceId) return;
+  const output = document.getElementById('pdf-reorder-output').value;
+  resetPdfOrderPreview();
+  return runPdfJob('pdf-reorder-card', 1,
+    () => pywebview.api.preview_pdf_page_order(pdfOrderSourceId, output, pdfOrderPages), 'order');
+}
+
+function startPdfOrder() {
+  if (pdfMergeBusy || !pdfOrderPreview) return;
+  const id = pdfOrderPreview;
+  resetPdfOrderPreview();
+  return runPdfJob('pdf-reorder-card', 1, () => pywebview.api.start_pdf_page_order(id));
+}
+
+function renderPdfCompressionControls() {
+  const field = name => document.getElementById('pdf-compress-' + name);
+  field('open').disabled = field('save').disabled = pdfMergeBusy;
+  field('start').disabled = pdfMergeBusy || !field('source').value || !field('output').value;
+}
+
+function resetPdfCompressionResult() {
+  for (const name of ['sizes', 'temporary']) document.getElementById('pdf-compress-' + name).textContent = '';
+  document.getElementById('pdf-compress-result').hidden = true;
+}
+
+async function choosePdfCompressionPath(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-compress-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(save, false, false, 'compress');
+    if (result.path) {
+      document.getElementById(save ? 'pdf-compress-output' : 'pdf-compress-source').value = result.path;
+      resetPdfCompressionResult();
+      pdfMergeStatus('');
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function startPdfCompression() {
+  if (pdfMergeBusy) return;
+  const source = document.getElementById('pdf-compress-source').value;
+  const output = document.getElementById('pdf-compress-output').value;
+  resetPdfCompressionResult();
+  return runPdfJob('pdf-compress-card', 1, () => pywebview.api.start_pdf_compression(source, output), 'compress');
+}
+
+function showPdfCompressionResult(result) {
+  document.getElementById('pdf-compress-sizes').textContent = 'result_bytes' in result
+    ? uiText('pdf_compress_sizes', '원본 {original} B · 결과 {resultBytes} B · 감소량 {reduction} B ({percent}%)', {
+      original: result.original.toLocaleString(), resultBytes: result.result_bytes.toLocaleString(),
+      reduction: result.reduction.toLocaleString(), percent: result.percent.toLocaleString(),
+    })
+    : uiText('pdf_compress_original', '원본 {original} B', { original: result.original.toLocaleString() });
+  document.getElementById('pdf-compress-temporary').textContent = pdfTemporaryMessage(result.temporary);
+  document.getElementById('pdf-compress-result').hidden = false;
+  if (result.status === 'done') {
+    pdfMergeStatus(uiText('pdf_compress_done', '용량을 줄인 사본을 저장했습니다. {path}', result));
+  } else if (result.status === 'no_gain') {
+    pdfMergeStatus(uiText('pdf_compress_no_gain', '용량이 줄지 않아 사본을 저장하지 않았습니다.'));
+  } else if (result.status === 'cancelled') {
+    pdfMergeStatus(uiText('pdf_cancelled', 'PDF 작업을 취소했습니다. 결과 파일을 저장하지 않았습니다.'));
+  } else {
+    pdfMergeError(result.error, result.file);
+  }
+}
+
+function pdfPasswordField(name) {
+  return document.getElementById('pdf-password-' + name);
+}
+
+function clearPdfPasswordFields() {
+  pdfPasswordField('secret').value = '';
+  pdfPasswordField('confirm').value = '';
+  pdfPasswordField('authorized').checked = false;
+}
+
+function resetPdfPassword() {
+  clearPdfPasswordFields();
+  pdfPasswordField('temporary').textContent = '';
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'pdf-password-card') pdfMergeStatus('');
+}
+
+window.addEventListener('pagehide', clearPdfPasswordFields);
+
+function renderPdfPasswordControls() {
+  const removing = pdfPasswordField('mode').value === 'remove';
+  pdfPasswordField('confirm-row').hidden = removing;
+  pdfPasswordField('remove-note').hidden = !removing;
+  for (const field of ['open', 'save', 'mode', 'secret', 'confirm', 'authorized']) {
+    pdfPasswordField(field).disabled = pdfMergeBusy;
+  }
+  pdfPasswordField('start').disabled = pdfMergeBusy || !pdfPasswordField('source').value ||
+    !pdfPasswordField('output').value;
+}
+
+async function choosePdfPasswordPath(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-password-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(save, false, false, 'password-' + pdfPasswordField('mode').value);
+    if (result.path) {
+      pdfPasswordField(save ? 'output' : 'source').value = result.path;
+      resetPdfPassword();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function startPdfPassword() {
+  if (pdfMergeBusy) return;
+  pdfPasswordField('temporary').textContent = '';
+  return runPdfJob('pdf-password-card', 1, () => {
+    try {
+      return pywebview.api.start_pdf_password(pdfPasswordField('source').value, pdfPasswordField('output').value,
+        pdfPasswordField('mode').value, pdfPasswordField('secret').value, pdfPasswordField('confirm').value,
+        pdfPasswordField('authorized').checked);
+    } finally {
+      clearPdfPasswordFields();
+    }
+  }, 'password');
+}
+
+let pdfTextPreview = '';
+
+function pdfTextField(name) {
+  return document.getElementById('pdf-text-' + name);
+}
+
+function renderPdfTextControls() {
+  pdfTextField('range').hidden = pdfTextField('mode').value !== 'ranges';
+  for (const name of ['open', 'mode', 'ranges']) pdfTextField(name).disabled = pdfMergeBusy;
+  pdfTextField('preview').disabled = pdfMergeBusy || !pdfTextField('source').value;
+  pdfTextField('copy').disabled = pdfTextField('save').disabled = pdfMergeBusy || !pdfTextPreview;
+}
+
+function resetPdfText() {
+  const previous = pdfTextPreview;
+  pdfTextPreview = '';
+  pdfTextField('review').hidden = true;
+  pdfTextField('pages').replaceChildren();
+  pdfTextField('temporary').textContent = '';
+  if (previous) pywebview.api.clear_pdf_text(previous).catch(() => {});
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'pdf-text-card') pdfMergeStatus('');
+  renderPdfTextControls();
+}
+
+async function choosePdfTextSource() {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('pdf-text-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_pdf_paths(false, false, false, 'text');
+    if (result.path) {
+      pdfTextField('source').value = result.path;
+      resetPdfText();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewPdfText() {
+  if (pdfMergeBusy) return;
+  resetPdfText();
+  const selection = pdfTextField('mode').value === 'ranges' ? pdfTextField('ranges').value : null;
+  return runPdfJob('pdf-text-card', 1, () => pywebview.api.preview_pdf_text(pdfTextField('source').value, selection), 'text');
+}
+
+function showPdfTextReview(result) {
+  const statuses = {
+    text: ['pdf_text_found', '텍스트 있음'],
+    scan: ['pdf_text_scan', '이미지 있음 · 기존 텍스트 없음 (스캔 가능성)'],
+    empty: ['pdf_text_empty', '텍스트 미검출'],
+    mapping: ['pdf_text_mapping', '글꼴 매핑을 확인할 수 없어 제외됨'],
+  };
+  const skipped = result.text_pages.filter(page => page.status !== 'text').length;
+  pdfTextField('summary').textContent = uiText('pdf_text_summary',
+    '선택 {pages}쪽 · 추출 {characters}자 · 복사/저장 제외 {skipped}쪽 · UTF-8 {bytes} B',
+    { pages: result.text_pages.length, characters: result.characters, skipped, bytes: result.output_bytes });
+  pdfTextField('pages').replaceChildren(...result.text_pages.map(page => {
+    const row = document.createElement('li');
+    const detail = document.createElement('details');
+    const header = document.createElement('summary');
+    header.textContent = uiText('pdf_text_row', '{page}쪽 · {state} · {characters}자', {
+      page: page.page, state: uiText(...statuses[page.status]), characters: page.characters,
+    });
+    detail.append(header);
+    if (page.preview) {
+      const text = document.createElement('pre');
+      text.style.whiteSpace = 'pre-wrap';
+      text.style.overflowWrap = 'anywhere';
+      text.textContent = page.preview;
+      detail.append(text);
+    }
+    if (page.omitted) {
+      const note = document.createElement('p');
+      note.textContent = uiText('pdf_text_omitted', '이 페이지의 끝 {count}자는 미리보기에서 생략됩니다.', { count: page.omitted });
+      detail.append(note);
+    }
+    detail.open = Boolean(page.preview);
+    row.append(detail);
+    return row;
+  }));
+  pdfTextField('review').hidden = false;
+}
+
+async function copyPdfText() {
+  if (pdfMergeBusy || !pdfTextPreview) return;
+  showPdfJobControls('pdf-text-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.copy_pdf_text(pdfTextPreview);
+    if (result.error) pdfMergeError(result.error);
+    else pdfMergeStatus(uiText('pdf_text_copied', '추출한 {characters}자를 복사했습니다.', result));
+  } catch {
+    pdfMergeError('text_clipboard');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+async function savePdfText() {
+  if (pdfMergeBusy || !pdfTextPreview) return;
+  const id = pdfTextPreview;
+  showPdfJobControls('pdf-text-card');
+  pdfTextField('temporary').textContent = '';
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  let destination = '';
+  try {
+    const result = await pywebview.api.choose_pdf_paths(true, false, false, 'text');
+    destination = result.path;
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+  if (destination && id === pdfTextPreview) {
+    return runPdfJob('pdf-text-card', 1, () => pywebview.api.start_pdf_text_save(id, destination), 'text-save');
+  }
+}
+
+let textEncodingPreview = '';
+
+function textEncodingField(name) {
+  return document.getElementById('text-encoding-' + name);
+}
+
+function renderTextEncodingControls() {
+  for (const name of ['open', 'from', 'to']) textEncodingField(name).disabled = pdfMergeBusy;
+  textEncodingField('preview').disabled = pdfMergeBusy || !textEncodingField('source').value;
+  textEncodingField('save').disabled = pdfMergeBusy || !textEncodingPreview;
+}
+
+function resetTextEncoding() {
+  const previous = textEncodingPreview;
+  textEncodingPreview = '';
+  textEncodingField('review').hidden = true;
+  textEncodingField('content').textContent = '';
+  textEncodingField('temporary').textContent = '';
+  if (previous) pywebview.api.clear_text_encoding(previous).catch(() => {});
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'text-encoding-card') pdfMergeStatus('');
+  renderTextEncodingControls();
+}
+
+async function chooseTextEncodingSource() {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('text-encoding-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const result = await pywebview.api.choose_text_encoding_path();
+    if (result.error) pdfMergeError(result.error);
+    if (result.path) {
+      textEncodingField('source').value = result.path;
+      resetTextEncoding();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewTextEncoding() {
+  if (pdfMergeBusy) return;
+  resetTextEncoding();
+  return runPdfJob('text-encoding-card', 1, () => pywebview.api.preview_text_encoding(
+    textEncodingField('source').value, textEncodingField('from').value, textEncodingField('to').value), 'encoding');
+}
+
+function showTextEncodingReview(result) {
+  const names = {'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8', cp949: 'CP949', 'euc-kr': 'EUC-KR',
+    'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE'};
+  const bomLabel = present => present ? uiText('encoding_bom_yes', 'BOM 있음') : uiText('encoding_bom_no', 'BOM 없음');
+  textEncodingField('summary').textContent = uiText('encoding_summary',
+    '{source} ({sourceBom}) → {target} ({targetBom}) · {characters}자 · {input} → {output} B',
+    { source: names[result.source_encoding], target: names[result.target_encoding],
+      sourceBom: bomLabel(result.source_bom), targetBom: bomLabel(result.target_bom),
+      characters: result.characters, input: result.input_bytes, output: result.output_bytes });
+  textEncodingField('newlines').textContent = uiText('encoding_newlines',
+    '보존할 줄바꿈 · CRLF {crlf} · LF {lf} · CR {cr}', result);
+  textEncodingField('content').textContent = result.preview;
+  textEncodingField('omitted').textContent = result.omitted
+    ? uiText('encoding_omitted', '미리보기에서 뒤 {omitted}자를 생략합니다. 사본에는 전체 텍스트를 저장합니다.', result)
+    : '';
+  textEncodingField('review').hidden = false;
+}
+
+async function saveTextEncoding() {
+  if (pdfMergeBusy || !textEncodingPreview) return;
+  const id = textEncodingPreview;
+  showPdfJobControls('text-encoding-card');
+  textEncodingField('temporary').textContent = '';
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  let target = '';
+  try {
+    const result = await pywebview.api.choose_text_encoding_path(textEncodingField('source').value);
+    if (result.error) pdfMergeError(result.error);
+    target = result.path;
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+  if (target && id === textEncodingPreview) {
+    return runPdfJob('text-encoding-card', 1, () => pywebview.api.start_text_encoding_save(id, target), 'encoding-save');
+  }
+}
+
+function resetStitchPreview() {
+  stitchPreview = '';
+  document.getElementById('stitch-review').hidden = true;
+}
+
+function renderStitchControls() {
+  renderPdfOrderedInputs('stitch', stitchInputs, 2, resetStitchPreview);
+  const field = name => document.getElementById('stitch-' + name);
+  for (const name of ['direction', 'align', 'padding', 'format', 'background']) {
+    field(name).disabled = pdfMergeBusy;
+  }
+  field('background').disabled ||= field('format').value === 'JPEG';
+  field('preview').disabled = field('start').disabled || !field('padding').checkValidity();
+  field('start').disabled = field('preview').disabled || !stitchPreview;
+}
+
+function updateStitchOptions(formatChanged = false) {
+  if (formatChanged) document.getElementById('stitch-output').value = '';
+  resetStitchPreview();
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'stitch-card') pdfMergeStatus('');
+  renderStitchControls();
+}
+
+async function chooseStitchPaths(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('stitch-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const format = document.getElementById('stitch-format').value;
+    const result = await pywebview.api.choose_pdf_paths(save, false, false, '', false, format);
+    if (save && result.path) {
+      document.getElementById('stitch-output').value = result.path;
+    } else if (!save && result.paths?.length) {
+      const paths = [...stitchInputs, ...result.paths];
+      if (new Set(paths.map(path => path.toLowerCase())).size !== paths.length) {
+        pdfMergeError('same');
+        return;
+      }
+      if (paths.length > 32) {
+        pdfMergeError('stitch_count');
+        return;
+      }
+      stitchInputs.push(...result.paths);
+    } else {
+      return;
+    }
+    resetStitchPreview();
+    pdfMergeStatus('');
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewPhotoStitch() {
+  if (pdfMergeBusy) return;
+  const value = name => document.getElementById('stitch-' + name).value;
+  const options = {
+    direction: value('direction'), align: value('align'),
+    padding: document.getElementById('stitch-padding').valueAsNumber,
+    format: value('format'), background: value('background'),
+  };
+  resetStitchPreview();
+  return runPdfJob('stitch-card', stitchInputs.length,
+    () => pywebview.api.preview_photo_stitch([...stitchInputs], value('output'), options), 'stitch');
+}
+
+function startPhotoStitch() {
+  if (pdfMergeBusy || !stitchPreview) return;
+  const id = stitchPreview;
+  return runPdfJob('stitch-card', stitchInputs.length,
+    () => pywebview.api.start_photo_stitch(id), 'stitch-save');
+}
+
+function renderTargetControls() {
+  const field = name => document.getElementById('target-' + name);
+  for (const name of ['open', 'size', 'unit', 'format', 'resize', 'save']) {
+    field(name).disabled = pdfMergeBusy;
+  }
+  field('start').disabled = pdfMergeBusy || !field('source').value ||
+    !field('output').value || !field('size').value.trim();
+}
+
+function updateTargetOptions(formatChanged = false) {
+  if (formatChanged) document.getElementById('target-output').value = '';
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'target-card') pdfMergeStatus('');
+  renderTargetControls();
+}
+
+async function chooseTargetPaths(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('target-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const format = document.getElementById('target-format').value;
+    const result = await pywebview.api.choose_pdf_paths(save, false, false, '', false, '', format);
+    if (result.path) {
+      document.getElementById(save ? 'target-output' : 'target-source').value = result.path;
+      pdfMergeStatus('');
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function startTargetImage() {
+  if (pdfMergeBusy) return;
+  const value = name => document.getElementById('target-' + name).value;
+  const options = {
+    target: value('size').trim(), unit: value('unit'), format: value('format'),
+    allow_resize: document.getElementById('target-resize').checked,
+  };
+  return runPdfJob('target-card', 25,
+    () => pywebview.api.start_fit_image_target(value('source'), value('output'), options), 'target');
+}
+
+function resetPrivacyResult() {
+  document.getElementById('privacy-result').hidden = true;
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'privacy-card') pdfMergeStatus('');
+}
+
+async function choosePrivacyPaths(save) {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('privacy-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const selected = await pywebview.api.choose_privacy_paths(save);
+    if (save && selected.path) {
+      document.getElementById('privacy-output').value = selected.path;
+    } else if (!save && selected.paths?.length) {
+      const paths = [...privacyInputs, ...selected.paths];
+      if (new Set(paths.map(path => path.toLowerCase())).size !== paths.length) {
+        pdfMergeError('same');
+        return;
+      }
+      if (paths.length > 32) {
+        pdfMergeError('privacy_count');
+        return;
+      }
+      privacyInputs.push(...selected.paths);
+    } else {
+      return;
+    }
+    resetPrivacyResult();
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function startPhotoPrivacy() {
+  if (pdfMergeBusy) return;
+  resetPrivacyResult();
+  return runPdfJob('privacy-card', privacyInputs.length, () => pywebview.api.start_photo_privacy(
+    [...privacyInputs], document.getElementById('privacy-output').value,
+    document.getElementById('privacy-keep-icc').checked), 'privacy');
+}
+
+function renderPhotoRotationControls() {
+  const field = name => document.getElementById('photo-rotate-' + name);
+  renderPdfOrderedInputs('photo-rotate', photoRotationInputs, 1, resetPhotoRotation, false);
+  field('angle').disabled = field('icc').disabled = pdfMergeBusy;
+  field('preview').disabled = field('start').disabled;
+  field('start').disabled ||= !photoRotationPreview;
+}
+
+function resetPhotoRotation() {
+  photoRotationPreview = '';
+  document.getElementById('photo-rotate-review').hidden = true;
+  document.getElementById('photo-rotate-result').hidden = true;
+  document.getElementById('photo-rotate-start').disabled = true;
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'photo-rotate-card') pdfMergeStatus('');
+}
+
+async function choosePhotoRotationPaths(save) {
+  return choosePhotoTransformPaths(save, 'photo-rotate');
+}
+
+async function choosePhotoTransformPaths(save, prefix) {
+  if (pdfMergeBusy) return;
+  const [inputs, reset, picker] = {
+    'photo-rotate': [photoRotationInputs, resetPhotoRotation, 'choose_photo_rotation_paths'],
+    'photo-crop': [photoCropInputs, resetPhotoCrop, 'choose_photo_crop_paths'],
+    'photo-watermark': [photoWatermarkInputs, resetPhotoWatermark, 'choose_photo_watermark_paths'],
+  }[prefix];
+  showPdfJobControls(prefix + '-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const selected = await pywebview.api[picker](save);
+    if (save && selected.path) {
+      document.getElementById(prefix + '-output').value = selected.path;
+    } else if (!save && selected.paths?.length) {
+      const paths = [...inputs, ...selected.paths];
+      if (new Set(paths.map(path => path.toLowerCase())).size !== paths.length) return pdfMergeError('same');
+      if (paths.length > 32) return pdfMergeError('rotate_count');
+      inputs.push(...selected.paths);
+    } else {
+      return;
+    }
+    reset();
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewPhotoRotation() {
+  if (pdfMergeBusy) return;
+  resetPhotoRotation();
+  return runPdfJob('photo-rotate-card', photoRotationInputs.length, () => pywebview.api.preview_photo_rotation(
+    [...photoRotationInputs], document.getElementById('photo-rotate-output').value,
+    Number(document.getElementById('photo-rotate-angle').value),
+    document.getElementById('photo-rotate-icc').checked), 'photo-rotate');
+}
+
+function startPhotoRotation() {
+  if (pdfMergeBusy || !photoRotationPreview) return;
+  const id = photoRotationPreview;
+  resetPhotoRotation();
+  return runPdfJob('photo-rotate-card', photoRotationInputs.length, () => pywebview.api.start_photo_rotation(id), 'photo-rotate');
+}
+
+function showPhotoRotationPreview(result) {
+  document.getElementById('photo-rotate-heading').textContent =
+    uiText('photo_rotate_review', '시계 방향 {angle}° · EXIF 보정 후 치수 → 결과 치수', result);
+  document.getElementById('photo-rotate-plan').replaceChildren(...result.photos.map(photo => {
+    const item = document.createElement('li');
+    item.textContent = uiText('photo_rotate_dimensions',
+      '{source} · {beforeWidth} × {beforeHeight} → {width} × {height} px · {name}',
+      { ...photo, beforeWidth: photo.before_width, beforeHeight: photo.before_height });
+    return item;
+  }));
+  document.getElementById('photo-rotate-review').hidden = false;
+}
+
+function showPhotoTransformResult(result, prefix) {
+  const labels = {
+    'photo-crop': {
+      done: ['photo_crop_done', '자른 사본을 저장했습니다.'],
+      cancelled: ['photo_crop_cancelled', '사진 자르기를 취소했습니다.'],
+      failed: ['photo_crop_failed', '사진 자르기가 중단되었습니다.'],
+    },
+    'photo-rotate': {
+      done: ['photo_rotate_done', '회전 사본을 저장했습니다.'],
+      cancelled: ['photo_rotate_cancelled', '사진 회전을 취소했습니다.'],
+      failed: ['photo_rotate_failed', '사진 회전이 중단되었습니다.'],
+    },
+    'photo-watermark': {
+      done: ['photo_watermark_done', '워터마크 사본을 저장했습니다.'],
+      cancelled: ['photo_watermark_cancelled', '워터마크 작업을 취소했습니다.'],
+      failed: ['photo_watermark_failed', '워터마크 작업이 중단되었습니다.'],
+    },
+  };
+  const label = labels[prefix][result.status];
+  document.getElementById(prefix + '-summary').textContent = uiText(...label) + ' ' +
+    uiText('privacy_totals', '저장 {completed}개 · 미완료 {pending}개 · ICC 보존 {icc}개',
+      { completed: result.completed, pending: result.pending.length, icc: result.icc_kept });
+  for (const [field, names] of [['saved', result.saved], ['pending', result.pending]]) {
+    document.getElementById(prefix + '-' + field).replaceChildren(...names.map(name => {
+      const item = document.createElement('li');
+      item.textContent = name;
+      return item;
+    }));
+    document.getElementById(prefix + '-' + field + '-group').hidden = !names.length;
+  }
+  document.getElementById(prefix + '-temporary').textContent = pdfTemporaryMessage(result.temporary);
+  document.getElementById(prefix + '-result').hidden = false;
+}
+
+const photoCropInputs = [];
+let photoCropPreview = '';
+
+function photoCropField(name) {
+  return document.getElementById('photo-crop-' + name);
+}
+
+function renderPhotoCropControls() {
+  renderPdfOrderedInputs('photo-crop', photoCropInputs, 1, resetPhotoCrop, false);
+  const custom = photoCropField('ratio').value === 'custom';
+  photoCropField('custom').hidden = !custom;
+  for (const name of ['ratio', 'anchor', 'icc', 'ratio-width', 'ratio-height']) {
+    photoCropField(name).disabled = pdfMergeBusy;
+  }
+  photoCropField('preview').disabled = photoCropField('start').disabled;
+  photoCropField('start').disabled ||= !photoCropPreview;
+}
+
+function resetPhotoCrop() {
+  photoCropPreview = '';
+  photoCropField('review').hidden = true;
+  photoCropField('result').hidden = true;
+  photoCropField('start').disabled = true;
+  photoCropField('plan').replaceChildren();
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'photo-crop-card') pdfMergeStatus('');
+}
+
+function previewPhotoCrop() {
+  if (pdfMergeBusy) return;
+  resetPhotoCrop();
+  const selected = photoCropField('ratio').value;
+  const ratio = (selected === 'custom'
+    ? [photoCropField('ratio-width').value, photoCropField('ratio-height').value] : selected.split(':')).map(Number);
+  return runPdfJob('photo-crop-card', photoCropInputs.length, () => pywebview.api.preview_photo_crop(
+    [...photoCropInputs], photoCropField('output').value, ratio, photoCropField('anchor').value,
+    photoCropField('icc').checked), 'photo-crop');
+}
+
+function startPhotoCrop() {
+  if (pdfMergeBusy || !photoCropPreview) return;
+  const id = photoCropPreview;
+  resetPhotoCrop();
+  return runPdfJob('photo-crop-card', photoCropInputs.length, () => pywebview.api.start_photo_crop(id), 'photo-crop');
+}
+
+function photoRegionPreview(photo, width, height, dimOutside) {
+  const [left, top, right, bottom] = photo.box;
+  const frame = document.createElement('span');
+  Object.assign(frame.style, { position: 'relative', display: 'inline-block', overflow: 'hidden', maxWidth: '100%' });
+  const image = document.createElement('img');
+  image.src = 'data:image/png;base64,' + photo.thumbnail;
+  image.alt = '';
+  Object.assign(image.style, { display: 'block', maxWidth: '100%' });
+  const outline = document.createElement('span');
+  outline.setAttribute('aria-hidden', 'true');
+  Object.assign(outline.style, {
+    position: 'absolute', left: (100 * left / width) + '%', top: (100 * top / height) + '%',
+    width: (100 * (right - left) / width) + '%', height: (100 * (bottom - top) / height) + '%',
+    outline: '1px solid white',
+    boxShadow: dimOutside ? '0 0 0 240px rgba(0, 0, 0, .55)' : '0 0 0 1px rgba(0, 0, 0, .55)',
+  });
+  frame.append(image, outline);
+  return frame;
+}
+
+function showPhotoCropPreview(result) {
+  photoCropField('plan').replaceChildren(...result.photos.map(photo => {
+    const item = document.createElement('li');
+    const [left, top, right, bottom] = photo.box;
+    const caption = document.createElement('p');
+    caption.textContent = uiText('photo_crop_dimensions',
+      '{source} · {beforeWidth} × {beforeHeight} → {width} × {height} px · ({left}, {top})–({right}, {bottom}) · {name}',
+      { ...photo, beforeWidth: photo.before_width, beforeHeight: photo.before_height, left, top, right, bottom });
+    item.append(caption, photoRegionPreview(photo, photo.before_width, photo.before_height, true));
+    return item;
+  }));
+  photoCropField('review').hidden = false;
+}
+
+const photoWatermarkInputs = [];
+let photoWatermarkPreview = '';
+
+function photoWatermarkField(name) {
+  return document.getElementById('photo-watermark-' + name);
+}
+
+function renderPhotoWatermarkControls() {
+  const field = photoWatermarkField;
+  renderPdfOrderedInputs('photo-watermark', photoWatermarkInputs, 1, resetPhotoWatermark, false);
+  const isLogo = field('mode').value === 'logo';
+  field('logo-settings').hidden = !isLogo;
+  field('text-settings').hidden = isLogo;
+  for (const name of ['mode', 'text', 'logo-open', 'color', 'anchor', 'scale', 'opacity', 'icc']) {
+    field(name).disabled = pdfMergeBusy;
+  }
+  field('margin').disabled = pdfMergeBusy || field('anchor').value === 'center';
+  field('preview').disabled = field('start').disabled ||
+    !(isLogo ? field('logo').value : field('text').value.trim());
+  field('start').disabled ||= !photoWatermarkPreview;
+}
+
+function resetPhotoWatermark() {
+  photoWatermarkPreview = '';
+  photoWatermarkField('review').hidden = true;
+  photoWatermarkField('result').hidden = true;
+  photoWatermarkField('start').disabled = true;
+  photoWatermarkField('plan').replaceChildren();
+  if (document.getElementById('pdf-job-controls').parentElement.id === 'photo-watermark-card') pdfMergeStatus('');
+}
+
+function photoWatermarkChanged() {
+  resetPhotoWatermark();
+  renderPhotoWatermarkControls();
+}
+
+async function choosePhotoWatermarkLogo() {
+  if (pdfMergeBusy) return;
+  showPdfJobControls('photo-watermark-card');
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  try {
+    const selected = await pywebview.api.choose_photo_watermark_logo();
+    if (selected.path) {
+      photoWatermarkField('logo').value = selected.path;
+      resetPhotoWatermark();
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function previewPhotoWatermark() {
+  if (pdfMergeBusy) return;
+  const field = photoWatermarkField;
+  resetPhotoWatermark();
+  const options = Object.fromEntries(['mode', 'text', 'logo', 'color', 'anchor'].map(name => [name, field(name).value]));
+  for (const name of ['scale', 'opacity', 'margin']) options[name] = field(name).valueAsNumber;
+  return runPdfJob('photo-watermark-card', photoWatermarkInputs.length, () => pywebview.api.preview_photo_watermark(
+    [...photoWatermarkInputs], field('output').value, options, field('icc').checked), 'photo-watermark');
+}
+
+function startPhotoWatermark() {
+  if (pdfMergeBusy || !photoWatermarkPreview) return;
+  const id = photoWatermarkPreview;
+  resetPhotoWatermark();
+  return runPdfJob('photo-watermark-card', photoWatermarkInputs.length,
+    () => pywebview.api.start_photo_watermark(id), 'photo-watermark');
+}
+
+function showPhotoWatermarkPreview(result) {
+  const field = photoWatermarkField;
+  field('font').textContent = result.font ? uiText('photo_watermark_font', '사용 글꼴 {font}', result) : '';
+  field('font').hidden = !result.font;
+  field('plan').replaceChildren(...result.photos.map(photo => {
+    const item = document.createElement('li');
+    const [left, top, right, bottom] = photo.box;
+    const caption = document.createElement('p');
+    caption.textContent = uiText('photo_watermark_region',
+      '{source} · {width} × {height} px · 적용 영역 ({left}, {top})–({right}, {bottom}) · {name}',
+      { ...photo, left, top, right, bottom });
+    item.append(caption, photoRegionPreview(photo, photo.width, photo.height, false));
+    return item;
+  }));
+  field('review').hidden = false;
+}
+
+function showPrivacyResult(result) {
+  const outcome = {
+    done: ['privacy_done', '저장을 완료했습니다.'],
+    cancelled: ['privacy_cancelled', '작업을 취소했습니다.'],
+    failed: ['privacy_failed', '작업이 중단되었습니다.'],
+  }[result.status];
+  const counts = uiText('privacy_totals', '저장 {completed}개 · 미완료 {pending}개 · ICC 보존 {icc}개',
+    { completed: result.completed, pending: result.pending.length, icc: result.icc_kept });
+  document.getElementById('privacy-summary').textContent = uiText(...outcome) + ' ' + counts;
+  const pending = document.getElementById('privacy-pending');
+  pending.replaceChildren(...result.pending.map(name => {
+    const item = document.createElement('li');
+    item.textContent = name;
+    return item;
+  }));
+  document.getElementById('privacy-temporary').textContent = pdfTemporaryMessage(result.temporary);
+  document.getElementById('privacy-result').hidden = false;
+}
+
+async function runPdfJob(card, files, startJob, kind = 'single') {
+  if (pdfMergeBusy) return;
+  showPdfJobControls(card);
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  const bar = document.getElementById('pdf-progress');
+  const cancel = document.getElementById('pdf-cancel');
+  try {
+    const start = await startJob();
+    if (!start.id) {
+      pdfMergeError(start.error);
+      return;
+    }
+    pdfMergeJob = start.id;
+    if (kind === 'split') pdfSplitPreview = null;
+    if (kind === 'edit-save') pdfEditPreview = null;
+    if (kind === 'stitch-save') resetStitchPreview();
+    cancel.hidden = cancel.disabled = false;
+    bar.hidden = false;
+    bar.max = ['split', 'privacy', 'render'].includes(kind) ? files : files + 2;
+    if (kind === 'text' || kind === 'health') bar.removeAttribute('value');
+    else bar.value = 0;
+    while (true) {
+      const result = await pywebview.api.get_pdf_merge(pdfMergeJob);
+      if (kind === 'health' && Array.isArray(result.rows)) {
+        showFileHealthResults(result, pdfMergeJob);
+        pdfMergeStatus('');
+        break;
+      }
+      if (kind === 'text' && result.status === 'empty') {
+        showPdfTextReview(result);
+        pdfMergeError('text_none');
+        break;
+      }
+      if (result.status === 'preview') {
+        if (kind === 'encoding') {
+          textEncodingPreview = pdfMergeJob;
+          showTextEncodingReview(result);
+        } else if (kind === 'text') {
+          pdfTextPreview = pdfMergeJob;
+          showPdfTextReview(result);
+        } else if (kind === 'edit') {
+          pdfEditPreview = pdfMergeJob;
+          showPdfEditPreview(result);
+        } else if (kind === 'order-source') {
+          pdfOrderSourceId = pdfMergeJob;
+          pdfOrderPages = Array.from({ length: result.pages }, (_, index) => index + 1);
+          showPdfOrderPages();
+        } else if (kind === 'order') {
+          pdfOrderPreview = pdfMergeJob;
+          document.getElementById('pdf-reorder-review-order').textContent =
+            uiText('pdf_edit_review_saved', '실제로 저장할 원본 페이지 · {range} ({count}쪽)',
+              { range: compactPdfPages(result.saved), count: result.pages });
+          document.getElementById('pdf-reorder-review-file').textContent =
+            uiText('pdf_edit_review_file', '결과 파일명 · {name}', result);
+          document.getElementById('pdf-reorder-review').hidden = false;
+        } else if (kind === 'stitch') {
+          stitchPreview = pdfMergeJob;
+          document.getElementById('stitch-review-size').textContent =
+            uiText('stitch_size', '결과 크기 · {width} × {height} px · {name}', result);
+          document.getElementById('stitch-review').hidden = false;
+        } else if (kind === 'photo-rotate') {
+          photoRotationPreview = pdfMergeJob;
+          showPhotoRotationPreview(result);
+        } else if (kind === 'photo-crop') {
+          photoCropPreview = pdfMergeJob;
+          showPhotoCropPreview(result);
+        } else if (kind === 'photo-watermark') {
+          photoWatermarkPreview = pdfMergeJob;
+          showPhotoWatermarkPreview(result);
+        } else if (kind === 'render') {
+          pdfRenderPreview = { id: pdfMergeJob, total: result.total };
+          renderPdfImageRows('outputs', result.outputs);
+          document.getElementById('pdf-render-review').hidden = false;
+        } else {
+          pdfSplitPreview = { id: pdfMergeJob, total: result.total };
+          document.getElementById('pdf-split-count').textContent =
+            uiText('pdf_split_planned', '생성 예정 {count}개', { count: result.total });
+          renderPdfSplitRows('pdf-split-outputs', result.outputs);
+        }
+        pdfMergeStatus('');
+        break;
+      }
+      if (kind === 'split' && result.pending) {
+        showPdfSplitResult(result);
+        if (result.status === 'failed') pdfMergeError(result.error, result.file);
+        else pdfMergeStatus('');
+        break;
+      }
+      if (kind === 'privacy' && result.pending) {
+        showPrivacyResult(result);
+        if (result.status === 'failed') pdfMergeError(result.error, result.file);
+        else pdfMergeStatus('');
+        break;
+      }
+      if (['photo-rotate', 'photo-crop', 'photo-watermark'].includes(kind) && result.pending) {
+        showPhotoTransformResult(result, kind);
+        if (result.status === 'failed') pdfMergeError(result.error, result.file);
+        else pdfMergeStatus('');
+        break;
+      }
+      if (kind === 'compress' && result.temporary) {
+        showPdfCompressionResult(result);
+        break;
+      }
+      if (kind === 'password' && result.temporary?.state !== undefined && result.temporary.state !== 'none') {
+        pdfPasswordField('temporary').textContent = pdfTemporaryMessage(result.temporary);
+      }
+      if (kind === 'text-save' && result.temporary?.state && result.temporary.state !== 'none') {
+        pdfTextField('temporary').textContent = pdfTemporaryMessage(result.temporary);
+      }
+      if (kind === 'encoding-save' && result.temporary?.state && result.temporary.state !== 'none') {
+        textEncodingField('temporary').textContent = pdfTemporaryMessage(result.temporary);
+      }
+      if (kind === 'render' && result.pending) {
+        showPdfImageResult(result);
+        if (result.status === 'failed') pdfMergeError(result.error, result.file);
+        else pdfMergeStatus('');
+        break;
+      }
+      if (result.status === 'done') {
+        if (kind === 'encoding-save') {
+          pdfMergeStatus(uiText('encoding_saved', '변환 사본을 저장했습니다. {path}', result));
+          break;
+        }
+        if (kind === 'text-save') {
+          pdfMergeStatus(uiText('pdf_text_saved', 'UTF-8 TXT 사본을 저장했습니다. {path}', result));
+          break;
+        }
+        if (kind === 'target') {
+          pdfMergeStatus(uiText('target_done',
+            '목표 {target}바이트 · 실제 {bytes}바이트 · {width} × {height} px · 품질 {quality} · {attempts}회 인코딩 · {path}',
+            result));
+          break;
+        }
+        pdfMergeStatus(kind === 'stitch-save'
+          ? uiText('stitch_done', '{width} × {height} px로 저장했습니다. {path}', result)
+          : uiText('pdf_done', '{pages}쪽을 저장했습니다. {path}', { pages: result.pages, path: result.path }));
+        break;
+      }
+      if (result.status === 'cancelled') {
+        const cancelled = {
+          'stitch-card': ['stitch_cancelled', '사진 이어 붙이기를 취소했습니다. 결과 파일을 저장하지 않았습니다.'],
+          'target-card': ['target_cancelled', '목표 용량 작업을 취소했습니다. 결과 파일을 저장하지 않았습니다.'],
+          'photo-rotate-card': ['photo_rotate_cancelled', '사진 회전을 취소했습니다.'],
+          'photo-crop-card': ['photo_crop_cancelled', '사진 자르기를 취소했습니다.'],
+          'photo-watermark-card': ['photo_watermark_cancelled', '워터마크 작업을 취소했습니다.'],
+          'pdf-render-card': ['pdf_render_cancelled', '이미지 변환을 취소했습니다. 완료 파일은 유지됩니다.'],
+        };
+        pdfMergeStatus(uiText(...(cancelled[card] || ['pdf_cancelled', 'PDF 작업을 취소했습니다. 결과 파일을 저장하지 않았습니다.'])));
+        break;
+      }
+      if (result.error) {
+        pdfMergeError(result.error, result.file);
+        break;
+      }
+      if (kind === 'health') {
+        const message = result.status === 'cancelling' ? uiText('pdf_cancelling', '')
+          : uiText('health_progress', '{count}개 결과 확인 중', { count: result.completed });
+        pdfMergeStatus([message, result.file].filter(Boolean).join(' · '));
+        await new Promise(resolve => setTimeout(resolve, 180));
+        continue;
+      }
+      const phases = { checking: '입력과 저장 위치를 확인하는 중…', reading: 'PDF를 읽는 중…',
+        compressing: '페이지 스트림을 무손실 압축하는 중…', rendering: 'PDF 페이지를 이미지로 렌더링하는 중…',
+        photo: '사진을 변환하는 중…',
+        stitch_read: '사진을 읽는 중…', stitch_write: '사진을 임시 저장하는 중…',
+        stitch_verify: '저장한 사진을 검증하는 중…',
+        target_read: '이미지를 읽는 중…', target_encode: '목표 용량으로 인코딩하는 중…',
+        target_write: '이미지를 임시 저장하는 중…', target_verify: '이미지와 실제 용량을 검증하는 중…',
+        privacy_encoding: '사진을 방향 보정하고 다시 저장하는 중…',
+        privacy_verify: '저장할 사진의 메타데이터를 다시 검사하는 중…',
+        rotate_read: '사진의 방향과 치수를 확인하는 중…',
+        rotate_write: '회전한 사진을 저장하는 중…',
+        rotate_verify: '회전 사본을 다시 확인하는 중…',
+        crop_read: '사진 방향과 자르기 영역을 확인하는 중…',
+        crop_write: '자른 사진을 저장하는 중…',
+        crop_verify: '자른 사본을 다시 확인하는 중…',
+        watermark_read: '사진의 방향과 워터마크 영역을 확인하는 중…',
+        watermark_write: '워터마크 사본을 저장하는 중…',
+        watermark_verify: '저장한 워터마크 사본을 확인하는 중…',
+        text_writing: 'TXT를 임시 저장하는 중…',
+        text_verifying: 'TXT 내용을 확인하는 중…',
+        encoding_reading: '텍스트를 읽고 인코딩을 검증하는 중…',
+        encoding_writing: '변환 사본을 임시 저장하는 중…',
+        encoding_verifying: '저장한 사본의 인코딩과 문자를 확인하는 중…',
+        writing: 'PDF를 임시 저장하는 중…', verifying: '저장 결과를 검증하는 중…' };
+      const message = (cancel.disabled || result.status === 'cancelling')
+        ? uiText('pdf_cancelling', '취소 대기 중입니다. 현재 처리가 끝나면 중단합니다.')
+        : uiText('pdf_phase_' + result.phase, phases[result.phase]);
+      pdfMergeStatus(result.file ? message + ' ' + result.file : message);
+      if (kind !== 'text') {
+        bar.value = result.completed +
+          (kind !== 'split' && ['verifying', 'stitch_verify', 'target_verify'].includes(result.phase) ? 1 : 0);
+      }
+      await new Promise(resolve => setTimeout(resolve, 180));
+    }
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeJob = '';
+    pdfMergeBusy = false;
+    bar.hidden = true;
+    renderPdfMergeInputs();
+  }
+}
+
+async function cancelPdfMerge() {
+  if (!pdfMergeJob) return;
+  const button = document.getElementById('pdf-cancel');
+  button.disabled = true;
+  pdfMergeStatus(uiText('pdf_cancelling', '취소 대기 중입니다. 현재 처리가 끝나면 중단합니다.'));
+  try {
+    const result = await pywebview.api.cancel_pdf_merge(pdfMergeJob);
+    if (!result.success) throw new Error('cancel');
+  } catch {
+    button.disabled = false;
+    pdfMergeError('io');
   }
 }
 
@@ -1422,7 +3151,7 @@ function listingButton(label, action) {
   return button;
 }
 
-async function runListingAction(button, source, resultId, operation, ids, format) {
+async function runListingAction(button, source, resultId, operation, ids, format, stableIds = false) {
   const status = document.getElementById(source === 'search' ? 'file-search-action-status' : 'cleaner-listing-status');
   if (!resultId || (Array.isArray(ids) && !ids.length)) {
     status.textContent = uiText("web_056", "먼저 검사 또는 검색을 실행하고 결과를 선택하세요.");
@@ -1431,7 +3160,7 @@ async function runListingAction(button, source, resultId, operation, ids, format
   button.disabled = true;
   try {
     if (operation === 'export') {
-      const result = await pywebview.api.export_listing(source, resultId, ids, format);
+      const result = await pywebview.api.export_listing(source, resultId, ids, format, stableIds);
       if (result.cancelled) {
         status.textContent = uiText("web_057", "저장을 취소했습니다.");
         return;
@@ -1444,7 +3173,7 @@ async function runListingAction(button, source, resultId, operation, ids, format
       if (!result.success) throw new Error(result.error);
       status.textContent = uiText("web_059", "탐색기에 상위 폴더 열기를 요청했습니다.");
     } else {
-      const result = await pywebview.api.copy_listing_paths(source, resultId, ids);
+      const result = await pywebview.api.copy_listing_paths(source, resultId, ids, stableIds);
       if (!result.success) throw new Error(result.error);
       status.textContent = uiText("web_060", "경로 {p1}개를 클립보드에 복사했습니다.", { p1: (result.count) });
     }
@@ -1481,11 +3210,12 @@ function installListingActions() {
     const [scope, format] = toolbar.querySelectorAll('select');
     const ids = () => scope.value === 'all' ? null : [...selected()];
     const save = listingButton(uiText("web_061", "목록 내보내기"), button => runListingAction(
-      button, source, currentId(), 'export', ids(), format.value));
+      button, source, currentId(), 'export', ids(), format.value, source === 'search'));
     save.dataset.uiText = 'web_061';
     save.dataset.uiTitle = 'web_062';
     save.title = uiText("web_062", "새 파일에 저장합니다. CSV의 수식 시작 문자는 텍스트로 보호합니다.");
-    const copy = listingButton(uiText("web_063", "경로 복사"), button => runListingAction(button, source, currentId(), 'copy', ids()));
+    const copy = listingButton(uiText("web_063", "경로 복사"), button => runListingAction(
+      button, source, currentId(), 'copy', ids(), undefined, source === 'search'));
     copy.dataset.uiText = 'web_063';
     toolbar.append(copy, save);
     anchor.after(toolbar);
@@ -1507,6 +3237,7 @@ function setFileSearchBusy(busy) {
   const filteredInvalid = !!fileSearchFilteredId && fileSearchFilterInvalidated;
   document.getElementById('search-listing-tools')?.toggleAttribute('inert', busy || filteredInvalid);
   document.getElementById('file-search-rows').toggleAttribute('inert', fileSearchFilterBusy);
+  syncSearchToolTransfer();
 }
 
 function readFileSearchOptions() {
@@ -1565,7 +3296,6 @@ async function filterFileSearch() {
     }
     if (result.error) throw new Error(result.error);
     fileSearchFilteredId = result.filtered_id;
-    fileSearchSelected.clear();
     document.getElementById('file-search-action-status').textContent = '';
     renderFileSearchPage(result, fileSearchFilteredId);
   } catch (error) {
@@ -1670,12 +3400,13 @@ function renderFileSearchPage(result, searchId) {
     }
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
-    checkbox.checked = fileSearchSelected.has(item.id);
+    checkbox.checked = fileSearchSelected.has(item.selection_id);
     checkbox.setAttribute('aria-label', uiText('search_select_file', '{name} 선택', { name: item.name }));
     checkbox.onchange = () => {
       if (searchId !== (fileSearchFilteredId || fileSearchId)) return;
-      if (checkbox.checked) fileSearchSelected.add(item.id);
-      else fileSearchSelected.delete(item.id);
+      if (checkbox.checked) fileSearchSelected.add(item.selection_id);
+      else fileSearchSelected.delete(item.selection_id);
+      syncSearchToolTransfer();
     };
     row.cells[0].prepend(checkbox, ' ');
     const actions = row.insertCell();
@@ -1719,6 +3450,118 @@ async function openFileSearchResult(searchId, index, action) {
     status.textContent = action === 'open' ? uiText("web_069", "파일 열기를 요청했습니다.") : uiText("web_070", "탐색기에 위치 확인을 요청했습니다.");
   } catch (error) {
     if (searchId === (fileSearchFilteredId || fileSearchId)) status.textContent = error.message || String(error);
+  }
+}
+
+function syncSearchToolTransfer() {
+  const panel = document.getElementById('search-tool-transfer');
+  panel.hidden = typeof window.pywebview?.api?.prepare_search_tool_inputs !== 'function';
+  document.getElementById('search-tool-send').disabled = fileSearchBusy || !fileSearchId ||
+    !fileSearchSelected.size || !!(fileSearchFilteredId && fileSearchFilterInvalidated);
+  document.getElementById('search-tool-clear').disabled = fileSearchBusy || !fileSearchSelected.size;
+  document.getElementById('search-tool-selected').textContent = uiText(
+    'search_tool_selected', '선택 {count}개 · 모든 페이지와 필터 포함', { count: fileSearchSelected.size });
+}
+
+function clearSearchToolSelection() {
+  fileSearchSelected.clear();
+  for (const checkbox of document.querySelectorAll('#file-search-rows input[type="checkbox"]')) checkbox.checked = false;
+  syncSearchToolTransfer();
+}
+
+async function confirmSearchToolTransfer() {
+  const status = document.getElementById('file-search-action-status');
+  function report(error) {
+    status.textContent = uiText('search_tool_error_' + error, uiText('search_tool_error_io', '파일을 전달할 수 없습니다.'));
+  }
+  if (pdfMergeBusy) return report('busy');
+  if (document.getElementById('search-tool-send').disabled) return;
+  const selector = document.getElementById('search-tool-target');
+  const target = selector.value;
+  const searchId = fileSearchId;
+  const viewId = fileSearchFilteredId || searchId;
+  const ids = [...fileSearchSelected];
+  const lists = { pdf: pdfMergeInputs, 'pdf-photo': pdfPhotoInputs, stitch: stitchInputs, privacy: privacyInputs,
+    'photo-rotate': photoRotationInputs, 'photo-crop': photoCropInputs, 'photo-watermark': photoWatermarkInputs,
+    'file-health': fileHealthPaths };
+  const list = lists[target];
+  const source = list ? null : document.getElementById(target + '-source');
+  const existing = list ? [...list] : source.value ? [source.value] : [];
+  const dialog = document.getElementById('search-tool-confirm');
+  const card = target === 'pdf' ? 'pdf-merge-card' : target + '-card';
+  document.getElementById('search-tool-dialog-note').textContent = uiText(
+    'search_tool_confirm', '{tool}에 선택 {count}개 전달을 확인하세요. 현재 입력 {existing}개입니다. 작업은 실행되지 않습니다.',
+    { tool: selector.selectedOptions[0].textContent, count: ids.length, existing: existing.length });
+  const add = document.getElementById('search-tool-add');
+  add.hidden = !existing.length;
+  add.disabled = !list;
+  document.getElementById('search-tool-replace').textContent = existing.length
+    ? uiText('search_tool_replace', '입력 목록 교체') : uiText('search_tool_send', '전달');
+  dialog.returnValue = '';
+  const action = await new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+    dialog.showModal();
+  });
+  if (!['add', 'replace'].includes(action)) return report('cancelled');
+  if (pdfMergeBusy) return report('busy');
+  if (fileSearchBusy || searchId !== fileSearchId || viewId !== (fileSearchFilteredId || fileSearchId)) return report('expired');
+
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  document.getElementById('search-tool-send').disabled = true;
+  try {
+    const result = await pywebview.api.prepare_search_tool_inputs(searchId, viewId, ids, target, existing, action);
+    if (fileSearchBusy || searchId !== fileSearchId || viewId !== (fileSearchFilteredId || fileSearchId) ||
+        (fileSearchFilteredId && fileSearchFilterInvalidated)) return report('expired');
+    const entries = Object.entries(result.excluded || {});
+    const summary = uiText('search_tool_result', '전달 {sent}개 · 제외 {excluded}개', {
+      sent: result.transferred || 0,
+      excluded: entries.reduce((total, [, count]) => total + count, 0),
+    });
+    const details = entries.map(([reason, count]) => uiText('search_tool_reason_count', '{reason} {count}개', {
+      reason: uiText('search_tool_reason_' + reason, uiText('search_tool_reason_io', '읽기 오류')), count,
+    }));
+    if (result.error) {
+      report(result.error);
+      if ('transferred' in result) status.textContent = [status.textContent, summary, ...details].join(' · ');
+      if (result.error === 'minimum') {
+        status.textContent += ' · ' + uiText('search_tool_minimum', '최소 입력 {count}개', { count: result.minimum });
+      }
+      return;
+    }
+    if (list) list.splice(0, list.length, ...result.paths);
+    else source.value = result.paths[0];
+    if (target === 'pdf-split') resetPdfSplitPreview();
+    if (target === 'pdf-edit') resetPdfEditPreview();
+    if (target === 'pdf-reorder') resetPdfOrderSource();
+    if (target === 'pdf-compress') resetPdfCompressionResult();
+    if (target === 'pdf-render') resetPdfImagePreview();
+    if (target === 'pdf-password') resetPdfPassword();
+    if (target === 'pdf-text') resetPdfText();
+    if (target === 'text-encoding') resetTextEncoding();
+    if (target === 'file-health') {
+      if (action === 'replace') fileHealthFolder = '';
+      resetFileHealthResults();
+    }
+    if (target === 'stitch') resetStitchPreview();
+    if (target === 'privacy') resetPrivacyResult();
+    if (target === 'photo-rotate') resetPhotoRotation();
+    if (target === 'photo-crop') resetPhotoCrop();
+    if (target === 'photo-watermark') resetPhotoWatermark();
+    const message = [summary, ...details].join(' · ');
+    status.textContent = message;
+    quickNav(target.startsWith('pdf') ? 'pdf' : 'tools');
+    if (!target.startsWith('pdf')) switchToolsSubtab(
+      { 'text-encoding': 'encoding', 'file-health': 'health' }[target] || 'converter');
+    showPdfJobControls(card);
+    pdfMergeStatus(message);
+    document.getElementById(card).scrollIntoView({ block: 'start' });
+  } catch {
+    report('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+    syncSearchToolTransfer();
   }
 }
 
@@ -4150,6 +5993,7 @@ function scanSimilarPhotosAction() {
   if (!ensureApiReady(uiText("web_227", "유사 사진 탐색"))) return;
   const folder = document.getElementById('photo-folder-input').value.trim();
   const threshold = parseInt(document.getElementById('photo-threshold-select').value, 10);
+  const rotation = document.getElementById('photo-include-rotations');
   if (!folder) return alert(uiText("web_228", "사진 폴더를 지정하세요."));
 
   const btnScan = document.getElementById('btn-photo-scan');
@@ -4161,6 +6005,7 @@ function scanSimilarPhotosAction() {
   const pathLbl = document.getElementById('photo-path-lbl');
 
   btnScan.disabled = true;
+  rotation.disabled = true;
   btnCancel.style.display = 'inline-block';
   btnCancel.disabled = false;
   progBox.style.display = 'block';
@@ -4170,9 +6015,10 @@ function scanSimilarPhotosAction() {
   pathLbl.innerText = uiText("web_231", "대상 폴더 내 사진 파일 탐색 준비 중...");
   setGlobalStatus(uiText("web_detail_554", "유사 사진 분석 진행 중…"), 'working');
 
-  pywebview.api.start_similar_photos_scan(folder, threshold)
+  pywebview.api.start_similar_photos_scan(folder, threshold, rotation.checked)
     .then((started) => {
       if (!started) {
+        btnScan.disabled = rotation.disabled = false;
         alert(uiText("web_232", "이미 유사 사진 탐색이 진행 중입니다."));
         return;
       }
@@ -4183,6 +6029,7 @@ function scanSimilarPhotosAction() {
       console.error(err);
       alert(uiText("web_detail_556", "유사 사진 탐색 시작 중 오류가 발생했습니다: ") + err);
       btnScan.disabled = false;
+      rotation.disabled = false;
       btnCancel.disabled = true;
       progBox.style.display = 'none';
       document.getElementById('global-status-txt').innerText = uiText("web_233", "준비 완료");
@@ -4217,6 +6064,7 @@ function pollSimilarPhotosProgress() {
         photoTimer = null;
       }
       btnScan.disabled = false;
+      document.getElementById('photo-include-rotations').disabled = false;
       btnCancel.disabled = true;
       btnCancel.style.display = 'none';
       setScanMeter(progBar, prog.error ? 'error' : prog.cancelled ? 'cancelled' : 'complete',
@@ -4242,7 +6090,11 @@ function renderSimilarPhotosTable(cancelled = false) {
   const res = similarPhotosData;
   const summaryEl = document.getElementById('photo-summary-txt');
   if (summaryEl) {
-    summaryEl.innerText = uiText("web_248", "({p1}개 유사 그룹 / 총 {p2}장 분석)", { p1: (res.groups ? res.groups.length : 0), p2: (res.total_images || 0) });
+    const count = uiText("web_248", "({p1}개 유사 그룹 / 총 {p2}장 분석)", { p1: (res.groups ? res.groups.length : 0), p2: (res.total_images || 0) });
+    const mode = res.compare_rotations
+      ? uiText('photo_rotation_on', '회전 비교 켜짐')
+      : uiText('photo_rotation_off', '회전 비교 꺼짐');
+    summaryEl.innerText = count + ' · ' + mode;
   }
 
   const tbody = document.getElementById('photo-tbody');
@@ -4264,7 +6116,8 @@ function renderSimilarPhotosTable(cancelled = false) {
 
       tr.innerHTML = `
         <td><strong>${escapeHtml(grp.group_id)}</strong></td>
-        <td title="${escapeHtml(it.path)}">${escapeHtml(it.name)}</td>
+        <td title="${escapeHtml(it.path)}">${escapeHtml(it.name)}
+          ${photoAlignmentText(grp, it) ? '<div>' + escapeHtml(photoAlignmentText(grp, it)) + '</div>' : ''}</td>
         <td style="text-align: center;">${escapeHtml(it.resolution)}</td>
         <td style="text-align: right;">${escapeHtml(it.size)}</td>
         <td class="photo-badge-cell" data-path="${escapeHtml(it.path)}">${recBadge}</td>
@@ -4275,6 +6128,15 @@ function renderSimilarPhotosTable(cancelled = false) {
       tbody.appendChild(tr);
     });
   });
+}
+
+function photoAlignmentText(group, item) {
+  if (!similarPhotosData?.compare_rotations) return '';
+  if (!group.rotation_reference) return uiText('photo_rotation_retry', '방향 기준을 다시 검색해 주세요.');
+  if (group.rotation_reference === item.path) return uiText('photo_rotation_reference', '방향 기준 사진');
+  if (!Number.isInteger(item.alignment_degrees)) return '';
+  return uiText('photo_rotation_alignment', '{name} 기준 · 이 사진을 시계 방향 {degrees}°',
+    { name: group.rotation_reference.split(/[\\/]/).pop(), degrees: item.alignment_degrees });
 }
 
 function updateMainPhotoBadges(grp) {
@@ -4340,7 +6202,7 @@ function renderPhotoCompareModalGroup() {
   const thumbLeft = document.getElementById('thumb-modal-left');
   if (thumbLeft) thumbLeft.src = '';
   if (isApiReady()) {
-    pywebview.api.get_photo_thumbnail(item1.path).then((thumb) => {
+    pywebview.api.get_photo_thumbnail(item1.path, !!similarPhotosData.compare_rotations).then((thumb) => {
       if (thumbLeft) thumbLeft.src = thumb || '';
     });
   }
@@ -4352,6 +6214,7 @@ function renderPhotoCompareModalGroup() {
       <div><strong>${escapeHtml(uiText("markup_586_1", "파일명:"))}</strong> ${escapeHtml(item1.name)}</div>
       <div><strong>${escapeHtml(uiText("markup_586_2", "해상도:"))}</strong> ${escapeHtml(item1.resolution)}</div>
       <div><strong>${escapeHtml(uiText("markup_586_3", "파일 크기:"))}</strong> ${escapeHtml(item1.size)}</div>
+      ${photoAlignmentText(grp, item1) ? '<div>' + escapeHtml(photoAlignmentText(grp, item1)) + '</div>' : ''}
       <div style="font-size: 11px; color: var(--text-muted); word-break: break-all;"><strong>${escapeHtml(uiText("markup_586_4", "경로:"))}</strong> ${escapeHtml(item1.path)}</div>
     `;
   }
@@ -4360,7 +6223,7 @@ function renderPhotoCompareModalGroup() {
   const thumbRight = document.getElementById('thumb-modal-right');
   if (thumbRight) thumbRight.src = '';
   if (isApiReady()) {
-    pywebview.api.get_photo_thumbnail(item2.path).then((thumb) => {
+    pywebview.api.get_photo_thumbnail(item2.path, !!similarPhotosData.compare_rotations).then((thumb) => {
       if (thumbRight) thumbRight.src = thumb || '';
     });
   }
@@ -4372,6 +6235,7 @@ function renderPhotoCompareModalGroup() {
       <div><strong>${escapeHtml(uiText("markup_587_1", "파일명:"))}</strong> ${escapeHtml(item2.name)}</div>
       <div><strong>${escapeHtml(uiText("markup_587_2", "해상도:"))}</strong> ${escapeHtml(item2.resolution)}</div>
       <div><strong>${escapeHtml(uiText("markup_587_3", "파일 크기:"))}</strong> ${escapeHtml(item2.size)}</div>
+      ${photoAlignmentText(grp, item2) ? '<div>' + escapeHtml(photoAlignmentText(grp, item2)) + '</div>' : ''}
       <div style="font-size: 11px; color: var(--text-muted); word-break: break-all;"><strong>${escapeHtml(uiText("markup_587_4", "경로:"))}</strong> ${escapeHtml(item2.path)}</div>
     `;
   }
@@ -4514,6 +6378,7 @@ function recycleSimilarPhotoAction() {
 
     // Update in-memory data
     grp.items = grp.items.filter((it) => it.path !== candidateItem.path);
+    if (grp.rotation_reference === candidateItem.path) grp.rotation_reference = '';
     if (grp.items.length < 2) {
       const groupIndex = similarPhotosData.groups.indexOf(grp);
       if (groupIndex >= 0) similarPhotosData.groups.splice(groupIndex, 1);
@@ -4552,6 +6417,236 @@ function switchToolsSubtab(subKey, btn) {
   document.getElementById('tool-subtab-renamer').style.display = subKey === 'renamer' ? 'block' : 'none';
   document.getElementById('tool-subtab-converter').style.display = subKey === 'converter' ? 'block' : 'none';
   document.getElementById('tool-subtab-exif').style.display = subKey === 'exif' ? 'block' : 'none';
+  document.getElementById('tool-subtab-encoding').style.display = subKey === 'encoding' ? 'block' : 'none';
+  document.getElementById('tool-subtab-health').style.display = subKey === 'health' ? 'block' : 'none';
+  document.getElementById('tool-subtab-backup').style.display = subKey === 'backup' ? 'block' : 'none';
+}
+
+let backupJobId = '';
+let backupBusy = false;
+const backupField = name => document.getElementById('backup-' + name);
+
+function resetBackupPreview() {
+  backupJobId = '';
+  backupField('approve').disabled = true;
+  for (const name of ['summary', 'excluded', 'status']) backupField(name).textContent = '';
+}
+
+function setBackupBusy(busy) {
+  backupBusy = busy;
+  const controls = document.querySelectorAll('#tool-subtab-backup input, #tool-subtab-backup textarea, #tool-subtab-backup button');
+  for (const element of controls) element.disabled = busy;
+  backupField('approve').disabled = true;
+  backupField('cancel').disabled = !busy || !backupJobId;
+  backupField('progress').hidden = !busy;
+  backupField('progress').removeAttribute('value');
+}
+
+function showBackupError(code) {
+  backupField('status').textContent = uiText('backup_error_' + code,
+    uiText('backup_error_failed', '백업 작업을 완료할 수 없습니다.'));
+}
+
+async function chooseBackupFolder(name) {
+  if (backupBusy) return;
+  const wasReady = !backupField('approve').disabled;
+  setBackupBusy(true);
+  try {
+    const title = uiText('backup_' + name, '폴더 선택');
+    const folder = await pywebview.api.choose_folder(backupField(name).value, title);
+    if (folder) {
+      backupField(name).value = folder;
+      resetBackupPreview();
+    }
+  } catch {
+    showBackupError('destination');
+  } finally {
+    setBackupBusy(false);
+    backupField('approve').disabled = !wasReady || !backupJobId;
+  }
+}
+
+async function pollBackup() {
+  let result;
+  do {
+    result = await pywebview.api.get_backup(backupJobId);
+    if (!['previewing', 'running', 'cancelling'].includes(result.status)) break;
+    const phase = result.status === 'cancelling' ? 'cancelling' : result.phase;
+    backupField('status').textContent = uiText('backup_phase_' + phase, '백업 작업 중…');
+    backupField('cancel').disabled = result.status === 'cancelling';
+    const total = Number(result.plan?.total || 0);
+    if (total && ['writing', 'verifying'].includes(phase)) {
+      backupField('progress').value = Math.min(100, Number(result.bytes) * 100 / total);
+    } else {
+      backupField('progress').removeAttribute('value');
+    }
+    await new Promise(resolve => setTimeout(resolve, 180));
+  } while (true);
+
+  if (result.plan) {
+    const plan = result.plan;
+    backupField('summary').textContent = uiText('backup_summary', '', {
+      source: plan.source, target: plan.target, files: plan.files.toLocaleString(),
+      total: cleanupByteText(BigInt(plan.total)), free: cleanupByteText(BigInt(plan.free)), fs: plan.filesystem,
+      required: cleanupByteText(BigInt(plan.required))
+    });
+    backupField('excluded').textContent = uiText('backup_excluded', '제외 목록') + '\n' +
+      (plan.exclusions.join('\n') || uiText('backup_no_exclusions', '없음'));
+  }
+  if (result.error) showBackupError(result.error);
+  else backupField('status').textContent = uiText('backup_status_' + result.status, '', {
+    size: cleanupByteText(BigInt(result.zip_bytes))
+  });
+  return result.status === 'ready';
+}
+
+async function previewBackup() {
+  if (backupBusy) return;
+  resetBackupPreview();
+  let ready = false;
+  setBackupBusy(true);
+  try {
+    const exclusions = backupField('exclusions').value.split(/\r?\n/).filter(Boolean);
+    const source = backupField('source').value.trim();
+    const destination = backupField('destination').value.trim();
+    if (!source || !destination) {
+      showBackupError('folders');
+      return;
+    }
+    const reply = await pywebview.api.start_backup_preview(source, destination, exclusions);
+    if (reply.error) showBackupError(reply.error);
+    else {
+      backupJobId = reply.job_id;
+      backupField('cancel').disabled = false;
+      ready = await pollBackup();
+    }
+  } catch {
+    showBackupError('failed');
+  } finally {
+    setBackupBusy(false);
+    backupField('approve').disabled = !ready;
+  }
+}
+
+async function approveBackup() {
+  if (backupBusy || !backupJobId || backupField('approve').disabled) return;
+  setBackupBusy(true);
+  try {
+    const reply = await pywebview.api.approve_backup(backupJobId);
+    if (reply.error) showBackupError(reply.error);
+    else await pollBackup();
+  } catch {
+    showBackupError('failed');
+  } finally {
+    setBackupBusy(false);
+  }
+}
+
+async function cancelBackup() {
+  if (backupBusy && backupJobId) {
+    backupField('cancel').disabled = true;
+    try {
+      await pywebview.api.cancel_backup(backupJobId);
+    } catch {
+      showBackupError('failed');
+    }
+  }
+}
+
+const fileHealthPaths = [];
+let fileHealthFolder = '';
+
+function renderFileHealthControls() {
+  const selected = fileHealthFolder ? [...fileHealthPaths, fileHealthFolder] : fileHealthPaths;
+  document.getElementById('health-selection').hidden = !selected.length;
+  document.getElementById('health-input-summary').textContent =
+    uiText('health_selection', '선택 경로 {count}개', { count: selected.length });
+  const list = document.getElementById('health-input-paths');
+  list.replaceChildren(...selected.map(path => {
+    const item = document.createElement('li');
+    item.textContent = path;
+    return item;
+  }));
+  for (const control of ['files', 'folder', 'clear', 'start']) {
+    document.getElementById('health-' + control).disabled = pdfMergeBusy ||
+      (['clear', 'start'].includes(control) && !selected.length);
+  }
+}
+
+function resetFileHealthResults() {
+  document.getElementById('health-results').hidden = true;
+  document.getElementById('health-rows').replaceChildren();
+  document.getElementById('health-summary').textContent = '';
+  document.getElementById('health-action').textContent = '';
+}
+
+function clearFileHealth() {
+  if (pdfMergeBusy) return;
+  fileHealthPaths.length = 0;
+  fileHealthFolder = '';
+  resetFileHealthResults();
+  renderFileHealthControls();
+}
+
+async function chooseFileHealth(folder) {
+  if (pdfMergeBusy) return;
+  pdfMergeBusy = true;
+  renderPdfMergeInputs();
+  showPdfJobControls('file-health-card');
+  try {
+    const result = await pywebview.api.choose_file_health_paths(folder);
+    if (result.error) return pdfMergeError(result.error);
+    if (result.folder) fileHealthFolder = result.folder;
+    else if (result.paths?.length) fileHealthPaths.splice(0, fileHealthPaths.length, ...result.paths);
+    else return;
+    resetFileHealthResults();
+    pdfMergeStatus('');
+  } catch {
+    pdfMergeError('io');
+  } finally {
+    pdfMergeBusy = false;
+    renderPdfMergeInputs();
+  }
+}
+
+function startFileHealth() {
+  if (pdfMergeBusy || !(fileHealthPaths.length || fileHealthFolder)) return;
+  resetFileHealthResults();
+  return runPdfJob('file-health-card', fileHealthPaths.length,
+    () => pywebview.api.start_file_health(fileHealthPaths, fileHealthFolder), 'health');
+}
+
+function showFileHealthResults(result, jobId) {
+  const tbody = document.getElementById('health-rows');
+  for (const [index, entry] of result.rows.entries()) {
+    const row = tbody.insertRow();
+    const path = row.insertCell();
+    path.style.overflowWrap = 'anywhere';
+    path.textContent = entry.path;
+    row.insertCell().textContent = uiText('health_status_' + entry.status, entry.status);
+    row.insertCell().textContent = uiText('health_reason_' + entry.reason, entry.reason);
+    const action = row.insertCell();
+    if (entry.status === 'access') continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-outline btn-sm';
+    button.textContent = uiText('health_location', '위치 확인');
+    button.addEventListener('click', async () => {
+      const message = document.getElementById('health-action');
+      try {
+        const response = await pywebview.api.reveal_file_health_result(jobId, index);
+        if (!response.success) throw new Error();
+        message.textContent = uiText('web_070', '탐색기에 위치 확인을 요청했습니다.');
+      } catch {
+        message.textContent = uiText('health_reveal_error', '위치를 열 수 없습니다. 다시 검사해 주세요.');
+      }
+    });
+    action.append(button);
+  }
+  document.getElementById('health-results').hidden = !result.rows.length;
+  const kind = result.status === 'cancelled' ? 'cancelled' : result.partial ? 'partial' : 'done';
+  document.getElementById('health-summary').textContent =
+    uiText('health_' + kind, '', { count: result.rows.length });
 }
 
 // Tool 1: Batch Renamer
@@ -4951,10 +7046,15 @@ function readExifAction() {
 // -------------------------------------------------------------
 let diffResults = null;
 let diffCurrentFilter = 'ALL';
+let diffBusy = false;
+const diffCountFields = {
+  IDENTICAL: 'identical', SAMPLE_MATCH: 'sample_match', SIZE_MATCH: 'size_match',
+  MODIFIED: 'modified', MISSING: 'missing', NEW_IN_TARGET: 'new_in_target', UNVERIFIED: 'unverified',
+};
 
 function setDiffStatusFilter(status) {
   diffCurrentFilter = status;
-  const filters = ['ALL', 'IDENTICAL', 'MODIFIED', 'MISSING', 'NEW_IN_TARGET'];
+  const filters = ['ALL', ...Object.keys(diffCountFields)];
   filters.forEach((f) => {
     const btn = document.getElementById(`diff-flt-btn-${f}`);
     if (btn) {
@@ -4996,20 +7096,22 @@ function renderDiffTable() {
 
   filtered.forEach((e) => {
     const tr = document.createElement('tr');
-    const badgeClass = e.status === 'IDENTICAL' ? 'badge-safe' : e.status === 'MODIFIED' ? 'badge-review' : e.status === 'MISSING' ? 'badge-danger' : 'badge-primary';
-    const statusText = e.status === 'IDENTICAL' ? uiText("web_detail_691", "🟢 일치") : e.status === 'MODIFIED' ? uiText("web_detail_692", "🟡 변경됨") : e.status === 'MISSING' ? uiText("web_detail_693", "🔴 대상 누락") : uiText("web_detail_694", "🔵 대상 신규");
+    const badgeClass = e.status === 'IDENTICAL' ? 'badge-safe' : ['MODIFIED', 'UNVERIFIED'].includes(e.status)
+      ? 'badge-review' : e.status === 'MISSING' ? 'badge-danger' : 'badge-primary';
+    const sourceRel = escapeHtml(e.source_rel_path || e.rel_path);
+    const targetRel = escapeHtml(e.target_rel_path || e.rel_path);
 
     let actionHtml = '';
-    if (e.status === 'IDENTICAL') {
+    if (['IDENTICAL', 'SAMPLE_MATCH', 'SIZE_MATCH'].includes(e.status)) {
       actionHtml = `
-        <button class="btn btn-xs btn-outline" data-rel="${escapeHtml(e.rel_path)}" onclick="openDiffItem(this.dataset.rel, 'auto')" title="${escapeHtml(uiText("markup_695_1", "파일 열기"))}">${escapeHtml(uiText("markup_695_2", "열기"))}</button>
-        <button class="btn btn-xs btn-outline" data-rel="${escapeHtml(e.rel_path)}" onclick="revealDiffLocation(this.dataset.rel, 'auto')" title="${escapeHtml(uiText("markup_695_3", "탐색기에서 위치 열기"))}">${escapeHtml(uiText("markup_695_4", "📁 위치"))}</button>
+        <button class="btn btn-xs btn-outline" data-rel="${targetRel}" onclick="openDiffItem(this.dataset.rel, 'target')" title="${escapeHtml(uiText("markup_695_1", "파일 열기"))}">${escapeHtml(uiText("markup_695_2", "열기"))}</button>
+        <button class="btn btn-xs btn-outline" data-rel="${targetRel}" onclick="revealDiffLocation(this.dataset.rel, 'target')" title="${escapeHtml(uiText("markup_695_3", "탐색기에서 위치 열기"))}">${escapeHtml(uiText("markup_695_4", "📁 위치"))}</button>
       `;
     } else if (e.status === 'MODIFIED') {
       actionHtml = `
-        <button class="btn btn-xs btn-outline" data-rel="${escapeHtml(e.rel_path)}" onclick="openDiffItem(this.dataset.rel, 'source')" title="${escapeHtml(uiText("markup_696_1", "기준 파일 열기"))}">${escapeHtml(uiText("markup_696_2", "기준"))}</button>
-        <button class="btn btn-xs btn-outline" data-rel="${escapeHtml(e.rel_path)}" onclick="openDiffItem(this.dataset.rel, 'target')" title="${escapeHtml(uiText("markup_696_3", "대상 파일 열기"))}">${escapeHtml(uiText("markup_696_4", "대상"))}</button>
-        <button class="btn btn-xs btn-outline" data-rel="${escapeHtml(e.rel_path)}" onclick="revealDiffLocation(this.dataset.rel, 'target')" title="${escapeHtml(uiText("markup_696_5", "탐색기에서 대상 위치 열기"))}">📁</button>
+        <button class="btn btn-xs btn-outline" data-rel="${sourceRel}" onclick="openDiffItem(this.dataset.rel, 'source')" title="${escapeHtml(uiText("markup_696_1", "기준 파일 열기"))}">${escapeHtml(uiText("markup_696_2", "기준"))}</button>
+        <button class="btn btn-xs btn-outline" data-rel="${targetRel}" onclick="openDiffItem(this.dataset.rel, 'target')" title="${escapeHtml(uiText("markup_696_3", "대상 파일 열기"))}">${escapeHtml(uiText("markup_696_4", "대상"))}</button>
+        <button class="btn btn-xs btn-outline" data-rel="${targetRel}" onclick="revealDiffLocation(this.dataset.rel, 'target')" title="${escapeHtml(uiText("markup_696_5", "탐색기에서 대상 위치 열기"))}">📁</button>
       `;
     } else if (e.status === 'MISSING') {
       actionHtml = `
@@ -5024,7 +7126,7 @@ function renderDiffTable() {
     }
 
     tr.innerHTML = `
-      <td style="text-align: center;"><span class="badge ${badgeClass}">${statusText}</span></td>
+      <td style="text-align: center;"><span class="badge ${badgeClass}">${escapeHtml(e.status_label)}</span></td>
       <td title="${escapeHtml(e.rel_path)}"><strong>${escapeHtml(e.rel_path)}</strong></td>
       <td style="text-align: right;">${escapeHtml(e.source_size)}</td>
       <td style="text-align: right;">${escapeHtml(e.target_size)}</td>
@@ -5247,12 +7349,23 @@ function installFolderSnapshot() {
   load();
 }
 
-function runDiffAction() {
+async function runDiffAction() {
+  if (diffBusy) return;
   const src = document.getElementById('diff-src-input').value.trim();
   const tgt = document.getElementById('diff-tgt-input').value.trim();
   if (!src || !tgt) return alert(uiText("web_285", "기준 경로와 비교 대상 경로를 모두 지정하세요."));
 
   const summaryLbl = document.getElementById('diff-summary-lbl');
+  const start = document.getElementById('diff-start');
+  const cancel = document.getElementById('diff-cancel');
+  diffBusy = start.disabled = true;
+  cancel.hidden = cancel.disabled = false;
+  diffResults = null;
+  const setBadge = (id, count) => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = count || 0;
+  };
+  for (const status of ['ALL', ...Object.keys(diffCountFields)]) setBadge('diff-cnt-' + status, 0);
   if (summaryLbl) summaryLbl.innerText = uiText("web_286", "대조 분석 중...");
 
   const tbody = document.getElementById('diff-tbody');
@@ -5266,28 +7379,38 @@ function runDiffAction() {
     </tr>
   `;
 
-  pywebview.api.compare_folders(src, tgt).then((res) => {
+  try {
+    const res = await pywebview.api.compare_folders(src, tgt, document.getElementById('diff-mode').value);
+    if (res.error) throw new Error(res.error);
     diffResults = res;
     if (summaryLbl) {
-      summaryLbl.innerText = uiText("web_287", "(일치: {p1}개 | 변경: {p2}개 | 누락: {p3}개 | 신규: {p4}개)", { p1: (res.identical), p2: (res.modified), p3: (res.missing), p4: (res.new_in_target) });
+      summaryLbl.innerText = res.cancelled
+        ? uiText('diff_cancelled', '비교가 취소되었습니다. 처리한 행만 표시합니다.')
+        : uiText('diff_complete', '결과 {count}개 · 판정 불가 {unknown}개',
+          { count: res.entries.length, unknown: res.unverified });
     }
-
-    const setBadge = (id, count) => {
-      const el = document.getElementById(id);
-      if (el) el.innerText = count || 0;
-    };
-    const totalEntries = (res.entries || []).length;
-    setBadge('diff-cnt-ALL', totalEntries);
-    setBadge('diff-cnt-IDENTICAL', res.identical || 0);
-    setBadge('diff-cnt-MODIFIED', res.modified || 0);
-    setBadge('diff-cnt-MISSING', res.missing || 0);
-    setBadge('diff-cnt-NEW_IN_TARGET', res.new_in_target || 0);
-
+    setBadge('diff-cnt-ALL', res.entries.length);
+    for (const [status, field] of Object.entries(diffCountFields)) setBadge('diff-cnt-' + status, res[field]);
     setDiffStatusFilter(diffCurrentFilter || 'ALL');
-  }).catch((err) => {
+  } catch (err) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger-color); padding: 30px;">${escapeHtml(uiText('compare_failure_detail', '대조 비교 실패: {detail}', { detail: String(err) }))}</td></tr>`;
     if (summaryLbl) summaryLbl.innerText = uiText("web_288", "대조 비교 실패");
-  });
+  } finally {
+    diffBusy = start.disabled = false;
+    cancel.hidden = true;
+  }
+}
+
+async function cancelDiffAction() {
+  if (!diffBusy) return;
+  const button = document.getElementById('diff-cancel');
+  button.disabled = true;
+  document.getElementById('diff-summary-lbl').innerText = uiText('pdf_cancelling', '취소 대기 중입니다.');
+  try {
+    if (!(await pywebview.api.cancel_folder_diff()).cancelled) button.disabled = false;
+  } catch {
+    button.disabled = false;
+  }
 }
 
 function openDiffItem(relPath, targetType) {
@@ -5322,6 +7445,7 @@ function exportDiffCsv() {
   if (!diffResults) return alert(uiText("web_296", "내보낼 대조 결과가 없습니다."));
   pywebview.api.export_diff_csv(diffResults).then((res) => {
     if (res.saved) alert(uiText("web_297", "CSV 파일이 성공적으로 저장되었습니다:\n{p1}", { p1: (res.path) }));
+    else if (res.error) alert(uiText('diff_export_failed', '저장하지 못했습니다. 기존 파일과 저장 위치를 확인하세요.'));
   });
 }
 
@@ -5329,6 +7453,7 @@ function exportDiffJson() {
   if (!diffResults) return alert(uiText("web_298", "내보낼 대조 결과가 없습니다."));
   pywebview.api.export_diff_json(diffResults).then((res) => {
     if (res.saved) alert(uiText("web_299", "JSON 파일이 성공적으로 저장되었습니다:\n{p1}", { p1: (res.path) }));
+    else if (res.error) alert(uiText('diff_export_failed', '저장하지 못했습니다. 기존 파일과 저장 위치를 확인하세요.'));
   });
 }
 
@@ -5439,19 +7564,20 @@ const MENU_HELP_DATA = {
     buttonDisableReason: '사진 분석 작업 중에는 [유사 사진 탐색] 버튼이 비활성화되며 안전한 중단을 위해 [취소] 버튼만 활성화됩니다.',
   },
   tools: {
-    title: '파일 편의 도구 (이름변경 · 단일/일괄 변환 · EXIF)',
-    purpose: '대량 파일 일괄 이름 변경(Batch Rename), 단일 이미지 변환 및 폴더 일괄 변환(Image Converter), 사진 촬영 상세 메타데이터 확인(EXIF Viewer)의 3가지 실용 도구를 제공합니다.',
+    title: '파일 편의 도구',
+    purpose: '파일명 변경, 이미지 편집·변환, EXIF 확인, 텍스트 인코딩 변환, 손상 파일 탐색, 프로젝트 수동 백업을 제공합니다.',
     stepsHtml: `
       <ol style="margin: 0; padding-left: 20px;">
-        <li>상단 세그먼트 버튼에서 원하는 도구(1. 일괄 파일명 변경, 2. 이미지 크기·형식 변환, 3. 사진 EXIF 메타데이터)를 선택합니다.</li>
+        <li>상단에서 원하는 도구를 선택합니다. 사진 편집 기능은 이미지 크기·형식 변환 탭에 있습니다.</li>
         <li><strong>파일명 일괄 변경:</strong> 폴더 선택 후 변경 규칙을 설정하고 [미리보기 갱신]으로 확인 후 실행합니다. (규칙이 없거나 변경 없는 파일은 충돌로 오인되지 않고 안전하게 '유지'됩니다.)</li>
         <li><strong>이미지 크기·형식 변환:</strong> [단일 이미지 변환] 또는 [폴더 일괄 변환] 모드를 선택하여 WebP, JPEG, PNG 형식 변환 및 비율/너비 축소를 수행합니다. 원본은 100% 보존되며 새 파일로 생성됩니다.</li>
         <li><strong>사진 EXIF 정보 확인:</strong> 개별 사진 파일을 선택하면 즉시 카메라 제조사, 촬영 일시, 조리개, ISO 등이 표에 출력되며, EXIF가 없는 이미지는 친절한 안내 메시지가 표시됩니다.</li>
+        <li>텍스트 인코딩 변환은 원문을 미리 본 뒤 사본을 저장합니다. 손상 파일 탐색은 지원 형식의 상태를 확인합니다. 프로젝트 수동 백업은 제외 목록과 여유 공간을 점검한 뒤 ZIP으로 저장합니다.</li>
       </ol>
     `,
-    example: "고화질 대용량 PNG 스크린샷 1장을 WebP 형식으로 50% 축소 변환하여 용량을 80% 이상 절감하거나, 여행 사진 50장의 이름을 일괄 순차 번호로 정리합니다.",
+    example: '대용량 PNG를 축소한 WebP 사본으로 저장하거나 여행 사진 파일명에 순차 번호를 붙입니다.',
     verification: "파일명 일괄 변경은 표에서 '변경 예정', '유지', '충돌 발생' 배지를 통해 사전 확인이 가능하며, 단일 이미지 변환 시 생성된 파일 경로와 전후 용량 절감률이 즉시 표시됩니다.",
-    cautions: '원본 파일을 절대 덮어쓰지 않으며, 동일한 파일명이 있을 경우 충돌 방지 번호(_1, _2)를 자동으로 부여하여 원본 유실을 완벽히 방지합니다.',
+    cautions: '이름 변경 전 미리보기를 확인하세요. 변환과 백업은 새 파일로 저장하며 지원 형식과 충돌 안내는 각 도구에서 확인할 수 있습니다.',
     buttonDisableReason: '파일명 변경 옵션에서 변경될 내용이 없거나(0개) 기존 파일과의 이름 충돌이 감지되면 파일 유실 방지를 위해 [변경 실행] 버튼이 자동으로 비활성화됩니다.',
   },
   diff: {
@@ -5469,12 +7595,21 @@ const MENU_HELP_DATA = {
     `,
     example: '외장하드에 보관된 백업 ZIP 압축파일과 현재 PC의 작업 폴더를 압축 해제 없이 직접 대조하여 수정되거나 누락된 파일 목록을 즉시 파악합니다.',
     verification: '상단 요약 라벨(일치 N개 | 변경 N개 | 누락 N개 | 신규 N개)과 결과 테이블의 컬러 배지를 통해 두 폴더의 동기화 상태를 한눈에 확인할 수 있습니다.',
-    cautions: '두 폴더 대조는 크기와 파일 앞·뒤 표본, ZIP 대조는 상대 경로와 크기를 확인합니다. 전후 구조 비교의 유지는 메타데이터 판정입니다. 접근 오류 범위와 전체 본문 동일성은 미확인으로 남습니다. 보호 정책이 바뀌면 새 기준을 기록하세요. 기준은 앱을 종료하면 사라집니다.',
+    cautions: '빠른 비교는 큰 파일의 앞·뒤 표본과 ZIP의 경로·크기를 확인합니다. 전체 내용 일치는 전체를 읽은 항목에만 표시합니다. 전후 구조 비교의 유지는 메타데이터 판정입니다. 보호 정책이 바뀌면 새 기준을 기록하세요. 기준은 앱을 종료하면 사라집니다.',
     buttonDisableReason: '기준 폴더 또는 대상 폴더 경로가 입력되지 않았거나, 대조 결과가 아직 생성되지 않은 상태에서는 [내보내기] 버튼이 비활성화됩니다.',
+  },
+  pdf: {
+    title: 'PDF·문서 도구',
+    purpose: 'PDF 합치기·나누기, 페이지 편집, 사진과 PDF 간 변환, 무손실 용량 줄이기, 텍스트 추출, 비밀번호 설정·제거를 제공합니다.',
+    stepsHtml: '<ol><li>작업 카드를 고르고 입력 파일과 필요한 페이지 또는 순서를 지정합니다.</li><li>화면에 표시된 지원 범위와 결과를 확인한 뒤 작업을 실행합니다.</li></ol>',
+    example: '여러 JPG·PNG 사진을 순서대로 배치하고 한 장당 한 쪽인 PDF를 저장합니다.',
+    verification: '저장한 사본 경로 또는 추출한 텍스트를 결과 영역에서 확인합니다.',
+    cautions: '일반 도구는 비암호화 일반 PDF를 지원합니다. 양식·서명·첨부·활성 콘텐츠와 링크·주석의 처리 범위는 카드별 안내를 확인하세요. 텍스트 추출은 OCR을 제공하지 않습니다. 암호 제거에는 유효한 권한과 암호가 필요합니다.',
+    buttonDisableReason: '지원되는 입력, 올바른 페이지 범위, 저장 위치 등 작업에 필요한 정보를 지정해야 합니다.',
   },
   about: {
     title: '사용 설명서 & 프로그램 정보',
-    purpose: 'JY File Cleaner의 전체 안전 보장 원칙, 8대 메뉴 상세 매뉴얼, 버전 정보, 기술 스택, 라이선스를 열람할 수 있는 공식 안내 공간입니다.',
+    purpose: '9개 메뉴의 사용법과 안전 정책, 버전 및 라이선스를 확인합니다.',
     stepsHtml: `
       <ol style="margin: 0; padding-left: 20px;">
         <li>좌측 사이드바에서 [사용 설명서 & 프로그램 정보] 메뉴를 클릭합니다.</li>
@@ -5483,8 +7618,8 @@ const MENU_HELP_DATA = {
       </ol>
     `,
     example: '안전 정리와 검토 대상의 구체적 차이나 OneDrive 클라우드 보호 정책의 작동 원리를 확인하고자 할 때 열람합니다.',
-    verification: '프로그램 버전(v2.5.1), 외부 런타임 설치 안내 및 배포본의 라이선스 고지 위치를 확인할 수 있습니다.',
-    cautions: 'Windows x64 배포본 실행에는 Microsoft Visual C++ v14 Redistributable(x64)이 필요합니다. 기본 8개 메뉴 화면은 WebView2 Evergreen을 사용하며, Tkinter 화면은 별도 기능 구성을 제공합니다.',
+    verification: '프로그램 버전(v2.6.0), 외부 런타임 설치 안내 및 배포본의 라이선스 고지 위치를 확인할 수 있습니다.',
+    cautions: 'Windows x64 배포본 실행에는 Microsoft Visual C++ v14 Redistributable(x64)이 필요합니다. 기본 화면은 WebView2 Evergreen을 사용하며, Tkinter 화면은 별도 기능 구성을 제공합니다.',
     buttonDisableReason: '정보 열람 전용 안내 화면이므로 비활성화되는 작업 버튼이 없습니다.',
   },
 };
@@ -5516,6 +7651,7 @@ function openMenuHelp(menuId) {
       <button class="btn btn-outline btn-sm ${menuId === 'photos' ? 'btn-primary' : ''}" onclick="openMenuHelp('photos')">${escapeHtml(uiText('nav_photos', '유사 사진'))}</button>
       <button class="btn btn-outline btn-sm ${menuId === 'tools' ? 'btn-primary' : ''}" onclick="openMenuHelp('tools')">${escapeHtml(uiText('nav_tools', '편의 도구'))}</button>
       <button class="btn btn-outline btn-sm ${menuId === 'diff' ? 'btn-primary' : ''}" onclick="openMenuHelp('diff')">${escapeHtml(uiText('nav_diff', '폴더 대조'))}</button>
+      <button class="btn btn-outline btn-sm ${menuId === 'pdf' ? 'btn-primary' : ''}" onclick="openMenuHelp('pdf')">${escapeHtml(uiText('nav_pdf', 'PDF·문서 도구'))}</button>
       <button class="btn btn-outline btn-sm ${menuId === 'about' ? 'btn-primary' : ''}" onclick="openMenuHelp('about')">${escapeHtml(uiText('nav_about', '프로그램 정보'))}</button>
     </div>
     <div class="help-section-card">

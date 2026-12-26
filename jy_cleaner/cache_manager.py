@@ -175,6 +175,35 @@ class PhotoDHashCache:
             if self._dirty_count >= 2000:
                 self._save_unlocked()
 
+    def get_rotations(self, path: str, identity: tuple):
+        """Return the four orientation signatures for an unchanged photo."""
+        norm_key = os.path.normcase(os.path.abspath(path))
+        with self._lock:
+            entry = self._entries.get(norm_key)
+            if not isinstance(entry, dict) or entry.get("identity") != list(identity):
+                return None
+            try:
+                rotations = tuple((h, v, bytes.fromhex(rgb)) for h, v, rgb in entry["rotations"])
+                if len(rotations) != 4 or any(
+                    len(rgb) != 48 or type(h) is not int or type(v) is not int
+                    or not (0 <= h < 2**64 and 0 <= v < 2**64) for h, v, rgb in rotations
+                ):
+                    return None
+                return rotations, int(entry["width"]), int(entry["height"]), str(entry["format"])
+            except (KeyError, TypeError, ValueError):
+                return None
+
+    def put_rotations(self, path: str, identity: tuple, rotations, width: int, height: int, fmt: str):
+        norm_key = os.path.normcase(os.path.abspath(path))
+        with self._lock:
+            self._entries[norm_key] = {
+                "identity": list(identity), "rotations": [(h, v, rgb.hex()) for h, v, rgb in rotations],
+                "width": width, "height": height, "format": fmt,
+            }
+            self._dirty_count += 1
+            if self._dirty_count >= 2000:
+                self._save_unlocked()
+
     def save(self):
         with self._lock:
             self._save_unlocked()
@@ -205,6 +234,8 @@ class PhotoDHashCache:
 
 _GLOBAL_HASH_CACHE: Optional[HashCache] = None
 _GLOBAL_PHOTO_CACHE: Optional[PhotoDHashCache] = None
+_GLOBAL_ROTATION_CACHE: PhotoDHashCache | None = None
+_ROTATION_CACHE_LOCK = threading.Lock()
 
 
 def get_global_hash_cache() -> HashCache:
@@ -219,3 +250,11 @@ def get_global_photo_cache() -> PhotoDHashCache:
     if _GLOBAL_PHOTO_CACHE is None:
         _GLOBAL_PHOTO_CACHE = PhotoDHashCache()
     return _GLOBAL_PHOTO_CACHE
+
+
+def get_global_rotation_cache() -> PhotoDHashCache:
+    global _GLOBAL_ROTATION_CACHE
+    with _ROTATION_CACHE_LOCK:
+        if _GLOBAL_ROTATION_CACHE is None:
+            _GLOBAL_ROTATION_CACHE = PhotoDHashCache("photo_dhash_rot4_v1_cache.json")
+        return _GLOBAL_ROTATION_CACHE

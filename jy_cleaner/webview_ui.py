@@ -18,6 +18,7 @@ import hashlib
 import functools
 import io
 import logging
+import msvcrt
 import ntpath
 import os
 from pathlib import Path
@@ -33,6 +34,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import unicodedata
 import uuid
 import winreg
+import zipfile
 from collections import Counter, defaultdict
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -57,7 +59,8 @@ except ImportError:
 from . import __version__
 from .core import (
     scan, human_size, SAFE, REVIEW, PROTECTED, POLICY,
-    PROTECTED_DIRS, SYSTEM_NAMES, SafetyError, is_link, is_system_or_runtime_protected,
+    BROWSER_RUNTIME_DIRS, PROTECTED_DIRS, RUNTIME_PROJECT_DIRS, SYSTEM_NAMES, SafetyError,
+    is_link, is_system_or_runtime_protected, is_windows_registry_file,
     protected_folders, update_protected_folder, user_protection_reason,
     AuditLog, CleanupHistory, RECYCLE_DESTINATION, cleanup_size,
     _create_protected_folders_table, _protection_db, _protection_path, activity_log_path, key, within,
@@ -73,7 +76,9 @@ from .recycle import recycle
 # 11 Modules
 from .disk_analyzer import analyze_disk
 from .empty_folders import find_empty_folders, delete_empty_folders
-from .zero_byte_files import find_zero_byte_files, is_protected_zero_byte
+from .zero_byte_files import (
+    INSPECTION_SUFFIXES, MAX_INSPECTION_INPUTS, find_zero_byte_files, inspect_file_health, is_protected_zero_byte,
+)
 from .downloads_manager import (
     get_downloads_folder, scan_downloads, build_organization_plan,
     execute_organization_plan, CollectionScope, DownloadItem, DownloadsScanResult, MovePlanItem,
@@ -85,12 +90,78 @@ from .duplicate_finder import find_duplicates
 from .similar_photos import find_similar_photos, PILLOW_AVAILABLE
 from .batch_renamer import RenameOptions, build_rename_plan, execute_rename_plan
 from .image_converter import ImageConvertOptions, batch_convert_images, get_image_metadata, convert_single_image
+from . import image_converter, pdf_tools
 from .exif_viewer import read_photo_exif
-from .folder_diff import compare_folders
-from .export_utils import export_result_rows, export_to_csv, export_to_json
+from .folder_diff import DETAILS as DIFF_DETAILS, compare_folders, relative_diff_path
+from .export_utils import TEXT_ENCODING_SUFFIXES, export_result_rows, plan_text_encoding, save_text_encoding
 
 if PILLOW_AVAILABLE:
     from PIL import Image
+
+
+_PDF_INPUT = {".pdf": "PDF"}
+_SEARCH_TOOL_INPUTS = {
+    "pdf": (_PDF_INPUT, 2, pdf_tools.MAX_FILES),
+    "pdf-rotate": (_PDF_INPUT, 1, 1),
+    "pdf-split": (_PDF_INPUT, 1, 1),
+    "pdf-edit": (_PDF_INPUT, 1, 1),
+    "pdf-reorder": (_PDF_INPUT, 1, 1),
+    "pdf-compress": (_PDF_INPUT, 1, 1),
+    "pdf-render": (_PDF_INPUT, 1, 1),
+    "pdf-password": (_PDF_INPUT, 1, 1),
+    "pdf-text": (_PDF_INPUT, 1, 1),
+    "text-encoding": (dict.fromkeys(TEXT_ENCODING_SUFFIXES, "text"), 1, 1),
+    "file-health": (dict.fromkeys(INSPECTION_SUFFIXES, "inspection"), 1, MAX_INSPECTION_INPUTS),
+    "pdf-photo": (pdf_tools._PHOTO_FORMATS, 1, pdf_tools.MAX_FILES),
+    "stitch": (image_converter._STITCH_FORMATS, 2, image_converter.MAX_STITCH_PHOTOS),
+    "target": (image_converter._TARGET_INPUT_FORMATS, 1, 1),
+    "privacy": (image_converter._TARGET_FORMATS, 1, image_converter.MAX_PRIVACY_PHOTOS),
+    "photo-rotate": (image_converter._TARGET_INPUT_FORMATS, 1, image_converter.MAX_ROTATE_PHOTOS),
+    "photo-crop": (image_converter._TARGET_INPUT_FORMATS, 1, image_converter.MAX_ROTATE_PHOTOS),
+    "photo-watermark": (image_converter._TARGET_INPUT_FORMATS, 1, image_converter.MAX_ROTATE_PHOTOS),
+}
+_SEARCH_TOOL_SUFFIXES = (_PDF_INPUT.keys() | image_converter._TARGET_INPUT_FORMATS.keys()
+                         | TEXT_ENCODING_SUFFIXES | INSPECTION_SUFFIXES)
+
+
+def _search_tool_input(value, formats, expected=None):
+    """Validate an input without running the destination tool or decoding its contents."""
+    path = pdf_tools._absolute_path(value)
+    suffix = path.suffix.lower()
+    if suffix not in formats:
+        raise pdf_tools.PdfMergeError("format")
+    info = pdf_tools._path_info(path)
+    snapshot = fingerprint(info)
+    if expected is not None and (not expected.st_ino or snapshot != fingerprint(expected)):
+        raise pdf_tools.PdfMergeError("changed")
+    if not info.st_ino or is_cloud_file_online_only(str(path)):
+        raise pdf_tools.PdfMergeError("protected")
+    with path.open("rb") as stream:
+        opened = fingerprint(os.fstat(stream.fileno()))
+        if opened[:5] != snapshot[:5]:
+            raise pdf_tools.PdfMergeError("changed")
+        file_format = formats[suffix]
+        if file_format == "PDF":
+            if stream.read(5) != b"%PDF-":
+                raise pdf_tools.PdfMergeError("format")
+        elif file_format not in ("text", "inspection"):
+            if not PILLOW_AVAILABLE:
+                raise pdf_tools.PdfMergeError("dependency")
+            try:
+                with Image.open(stream, formats=tuple(dict.fromkeys(formats.values()))) as image:
+                    if image.format != file_format:
+                        raise pdf_tools.PdfMergeError("format")
+                    if getattr(image, "n_frames", 1) != 1:
+                        raise pdf_tools.PdfMergeError("frames")
+            except (Image.DecompressionBombError, MemoryError) as exc:
+                raise pdf_tools.PdfMergeError("resource") from exc
+            except (OSError, ValueError, SyntaxError, OverflowError) as exc:
+                raise pdf_tools.PdfMergeError("format") from exc
+        if fingerprint(os.fstat(stream.fileno())) != opened:
+            raise pdf_tools.PdfMergeError("changed")
+    if fingerprint(path.lstat()) != snapshot:
+        raise pdf_tools.PdfMergeError("changed")
+    return (info.st_dev, info.st_ino), snapshot
 
 
 def _raw_sha256_no_cache(filepath: str, chunk_size: int = 65536) -> str:
@@ -1296,6 +1367,289 @@ def _copy_external_item(row: dict, destination: Path, volume: _ExternalVolume, c
     os.rename(stage_path, pinned_target)
 
 
+@dataclass(frozen=True)
+class _BackupPlan:
+    source: Path
+    source_guid: str
+    destination: Path
+    target: Path
+    volume: _ExternalVolume
+    exclusions: tuple[str, ...]
+    entries: dict[str, tuple]
+    total: int
+    required: int
+
+
+def _backup_directory(path: Path) -> Path:
+    for ancestor in reversed((path, *path.parents)):
+        info = ancestor.lstat()
+        if is_link(info) or not stat.S_ISDIR(info.st_mode) or not info.st_ino:
+            raise SafetyError("unsafe_path")
+    return _protection_path(path.resolve(strict=True))
+
+
+_BACKUP_BLOCKED_DIRS = SYSTEM_NAMES | BROWSER_RUNTIME_DIRS | (PROTECTED_DIRS - RUNTIME_PROJECT_DIRS)
+
+
+def _backup_source_protected(path: Path, protected: tuple[Path, ...]) -> bool:
+    # Project files protected from cleanup are read-only backup inputs.
+    return (any(part.lower() in _BACKUP_BLOCKED_DIRS for part in path.parts[1:])
+            or is_windows_registry_file(path) or any(within(path, root) for root in protected)
+            or is_cloud_sync_path(path))
+
+
+def _backup_snapshot(source, guid, exclusions, checkpoint):
+    protected = (*protected_folders(), _protection_db().parent, activity_log_path().parent.parent)
+    skipped = set(exclusions)
+    found = set()
+    entries = {}
+    pending = [(source, "")]
+    checkpoint()
+    if _backup_directory(source) != source or _external_mount_guid(source.anchor) != guid:
+        raise SafetyError("changed")
+    pinned = _external_pinned(source, guid)
+    while pending:
+        path, name = pending.pop()
+        checkpoint()
+        if name in skipped:
+            found.add(name)
+            continue
+        physical = pinned / name
+        parent_name = name.rpartition("/")[0]
+        if name and fingerprint((pinned / parent_name).lstat()) != entries[parent_name + "/" if parent_name else ""]:
+            raise SafetyError("changed")
+        info = physical.lstat()
+        directory = stat.S_ISDIR(info.st_mode)
+        if (is_link(info) or not info.st_ino or (not directory and (
+                not stat.S_ISREG(info.st_mode) or info.st_nlink != 1))
+                or _backup_source_protected(path, protected)):
+            raise SafetyError("unsafe_path")
+        if name and (ntpath.isreserved(path.name) or len(name.encode("utf-8")) >= 65535):
+            raise SafetyError("unsafe_path")
+        entry = name + "/" if directory and name else name
+        entries[entry] = fingerprint(info)
+        if directory:
+            with os.scandir(physical) as children:
+                for child in children:
+                    checkpoint()
+                    pending.append((path / child.name, f"{entry}{child.name}"))
+            if fingerprint(physical.lstat()) != entries[entry]:
+                raise SafetyError("changed")
+    if found != skipped:
+        raise SafetyError("exclusions")
+    return entries
+
+
+def _backup_space(volume, required):
+    if volume.filesystem == "FAT32" and required >= 4 * 1024 ** 3:
+        raise SafetyError("fat32")
+    if volume.free < required:
+        raise SafetyError("space")
+
+
+def _backup_check_destination(plan, required, checkpoint):
+    checkpoint()
+    try:
+        destination, exists = validate_download_destination(str(plan.destination), smart_scope=True)
+        volume = _external_volume(plan.destination)
+        check_user_protection(plan.target)
+    except _EXTERNAL_TRANSFER_ERRORS as exc:
+        raise SafetyError("destination") from exc
+    def identity(v):
+        return v.guid, v.serial, v.filesystem, v.directory_id
+
+    if not exists or destination != plan.destination or identity(volume) != identity(plan.volume):
+        raise SafetyError("destination")
+    target = _external_pinned(plan.target, volume.guid)
+    if _external_destination_conflict(target):
+        raise SafetyError("collision")
+    _backup_space(volume, required)
+    return target
+
+
+def _plan_backup(source_value, destination_value, exclusions, checkpoint):
+    source = _backup_directory(_protection_path(source_value))
+    if source == source.parent:
+        raise SafetyError("unsafe_path")
+    try:
+        destination = _backup_directory(_protection_path(destination_value))
+    except _EXTERNAL_TRANSFER_ERRORS as exc:
+        raise SafetyError("destination") from exc
+    source_id = fingerprint(source.lstat())[:2]
+    if (within(destination, source) or any(fingerprint(parent.lstat())[:2] == source_id
+                                          for parent in (destination, *destination.parents))):
+        raise SafetyError("self_include")
+    try:
+        canonical, exists = validate_download_destination(str(destination), smart_scope=True)
+        if not exists or canonical != destination:
+            raise SafetyError("destination")
+    except _EXTERNAL_TRANSFER_ERRORS as exc:
+        raise SafetyError("destination") from exc
+    guid = _external_mount_guid(source.anchor)
+    volume = _external_volume(destination)
+    entries = _backup_snapshot(source, guid, exclusions, checkpoint)
+    total = sum(info[3] for name, info in entries.items() if name and not name.endswith("/"))
+    # Stored data plus a conservative bound for both headers, names and ZIP64 records.
+    archive_names = [name for name in entries if name] or [source.name + "/"]
+    overhead = 128 + sum(512 + 2 * len(name.encode("utf-8")) for name in archive_names)
+    required = _external_allocation(total + overhead, volume)
+    target = destination / f"Project_Backup_{datetime.now():%Y-%m-%d_%H-%M-%S_%f}.zip"
+    plan = _BackupPlan(source, guid, destination, target, volume, exclusions, entries, total, required)
+    _backup_check_destination(plan, required, checkpoint)
+    return plan
+
+
+@functools.lru_cache(maxsize=1)
+def _backup_create_file():
+    create = _external_winapi().CreateFileW
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    create.restype = wintypes.HANDLE
+    return create
+
+
+def _backup_open_source(path):
+    # Share reads only. OPEN_REPARSE_POINT keeps the final component from being followed.
+    handle = _backup_create_file()(str(path), 0x80000000, 1, None, 3, 0x00200000, None)
+    if handle == ctypes.c_void_p(-1).value:
+        error = ctypes.get_last_error()
+        if error in {32, 33}:
+            raise SafetyError("locked")
+        raise ctypes.WinError(error)
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except OSError:
+        close = _external_winapi().CloseHandle
+        close.argtypes = [wintypes.HANDLE]
+        close(handle)
+        raise
+    return os.fdopen(fd, "rb", buffering=0)
+
+
+def _backup_file(plan, name, checkpoint, progress, writer=None):
+    path = _external_pinned(plan.source, plan.source_guid) / name
+    approved = plan.entries[name]
+
+    def check_path():
+        info = path.lstat()
+        if fingerprint(info) != approved or info.st_nlink != 1:
+            raise SafetyError("changed")
+        for parent in path.parents:
+            relative = parent.relative_to(_external_pinned(plan.source, plan.source_guid)).as_posix()
+            entry = "" if relative == "." else relative + "/"
+            if fingerprint(parent.lstat()) != plan.entries[entry]:
+                raise SafetyError("changed")
+            if not entry:
+                break
+
+    class HashWriter:
+        def write(self, block):
+            digest.update(block)
+            return writer.write(block) if writer else len(block)
+
+    checkpoint()
+    check_path()
+    digest = hashlib.sha256()
+    with _backup_open_source(path) as source:
+        opened = fingerprint(os.fstat(source.fileno()))
+        if opened[:5] != approved[:5]:
+            raise SafetyError("changed")
+        check_path()
+        _copy_external_payload(source, HashWriter(), approved[3], checkpoint, progress)
+        if fingerprint(os.fstat(source.fileno())) != opened:
+            raise SafetyError("changed")
+    check_path()
+    return digest.digest()
+
+
+def _write_backup(plan, checkpoint, progress, publish):
+    def check_source():
+        if _backup_snapshot(plan.source, plan.source_guid, plan.exclusions, checkpoint) != plan.entries:
+            raise SafetyError("changed")
+
+    progress("checking", 0)
+    check_source()
+    target = _backup_check_destination(plan, plan.required, checkpoint)
+    stage = target.with_name(uuid.uuid4().hex + ".jy_backup")
+    display_stage = plan.destination / stage.name
+    check_user_protection(display_stage)
+    stage_id = None
+    published = False
+    members = [name for name in plan.entries if name] or [plan.source.name + "/"]
+    try:
+        with stage.open("xb") as stream:
+            stage_id = fingerprint(os.fstat(stream.fileno()))[:2]
+            progress("writing", 0)
+            with zipfile.ZipFile(stream, "w", allowZip64=True, compression=zipfile.ZIP_STORED) as archive:
+                digests = {}
+                for name in members:
+                    checkpoint()
+                    if name.endswith("/"):
+                        archive.mkdir(name)
+                        continue
+                    entry = zipfile.ZipInfo(name)
+                    entry.file_size = plan.entries[name][3]
+                    with archive.open(entry, "w", force_zip64=entry.file_size >= zipfile.ZIP64_LIMIT) as member:
+                        digests[name] = _backup_file(plan, name, checkpoint, lambda n: progress("writing", n), member)
+            checkpoint()
+            stream.flush()
+            os.fsync(stream.fileno())
+        staged = fingerprint(stage.lstat())
+        if staged[:2] != stage_id or staged[3] > plan.required:
+            raise SafetyError("verify")
+        progress("verifying", 0)
+        with stage.open("rb") as stream, zipfile.ZipFile(stream) as archive:
+            if fingerprint(os.fstat(stream.fileno()))[:5] != staged[:5]:
+                raise SafetyError("verify")
+            if archive.namelist() != members:
+                raise SafetyError("verify")
+            for entry in archive.infolist():
+                checkpoint()
+                name = entry.filename
+                if entry.is_dir():
+                    if entry.file_size or entry.CRC:
+                        raise SafetyError("verify")
+                    with archive.open(entry) as member:
+                        if member.read(1):
+                            raise SafetyError("verify")
+                    continue
+                if entry.file_size != plan.entries[name][3]:
+                    raise SafetyError("verify")
+                digest = hashlib.sha256()
+                with archive.open(entry) as member:
+                    while block := member.read(1024 * 1024):
+                        checkpoint()
+                        digest.update(block)
+                # Reading through EOF checks CRC in zipfile. Re-read current source independently.
+                if (digest.digest() != digests[name] or _backup_file(
+                        plan, name, checkpoint, lambda n: progress("verifying", n)) != digests[name]):
+                    raise SafetyError("verify")
+        progress("checking", 0)
+        check_source()
+        _backup_check_destination(plan, 0, checkpoint)
+        check_user_protection(display_stage)
+        if fingerprint(stage.lstat()) != staged:
+            raise SafetyError("verify")
+        publish(stage, target, staged[3])
+        published = True
+        return staged[3]
+    finally:
+        if stage_id is not None and not published:
+            try:
+                if (_backup_directory(plan.destination) != plan.destination
+                        or fingerprint(stage.parent.lstat())[:2] != plan.volume.directory_id):
+                    raise SafetyError("stage_cleanup")
+                info = stage.lstat()
+                if is_link(info) or fingerprint(info)[:2] != stage_id:
+                    raise SafetyError("stage_cleanup")
+                check_user_protection(display_stage)
+                stage.unlink()
+            except FileNotFoundError:
+                pass
+            except (OSError, SafetyError) as exc:
+                raise SafetyError("stage_cleanup") from exc
+
+
 _FOLDER_LIST_LIMIT = 5
 _KNOWN_FOLDER_VALUES = (
     ("다운로드", "{374DE290-123F-4565-9164-39C4925E467B}", "Downloads"),
@@ -1539,6 +1893,12 @@ class WebviewApi:
         self._snapshot_protection_revision = 0
         self._external_copy_lock = threading.Lock()
         self._external_copy_job = None
+        self._backup_job = None
+        self._backup_thread = None
+        self._pdf_merge_lock = threading.Lock()
+        self._pdf_merge_job = None
+        self._pdf_merge_thread = None
+        self._pdf_plans = {}
 
         # 2. Duplicates state
         self._dup_thread: Optional[threading.Thread] = None
@@ -1583,6 +1943,8 @@ class WebviewApi:
         self._diff_src: str = ""
         self._diff_tgt: str = ""
         self._last_diff_result: Any = None
+        self._diff_lock = threading.Lock()
+        self._diff_cancel: threading.Event | None = None
 
     # -------------------------------------------------------------
     # Common Safe File Opening & Explorer Reveal
@@ -1890,7 +2252,7 @@ class WebviewApi:
             return record("복원 완료", "원래 위치로 복원했습니다.")
         return record("실패", errors[0] if errors else "복원 중 오류가 발생했습니다.")
 
-    def choose_folder(self, initial: str = "") -> str:
+    def choose_folder(self, initial: str = "", title: str = "폴더 선택") -> str:
         """Open native Windows directory picker with lazy Tkinter init."""
         import tkinter as tk
         from tkinter import filedialog
@@ -1900,7 +2262,7 @@ class WebviewApi:
         root.attributes("-topmost", True)
         try:
             init_dir = initial if (initial and os.path.isdir(initial)) else str(Path.home())
-            chosen = filedialog.askdirectory(initialdir=init_dir, title="폴더 선택")
+            chosen = filedialog.askdirectory(initialdir=init_dir, title=title)
         finally:
             root.destroy()
         return chosen or ""
@@ -1933,6 +2295,596 @@ class WebviewApi:
         finally:
             root.destroy()
         return chosen or ""
+
+    def choose_pdf_paths(self, save: bool = False, rotate: bool = False, split: bool = False,
+                         edit: str = "", photos: bool = False, stitch_format: str = "",
+                         target_format: str = "", privacy: bool = False, photo_rotate: bool = False,
+                         photo_crop: bool = False) -> dict:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        english = self.get_ui_language()["language"] == "en"
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            filetypes = [("PDF", "*.pdf")]
+            if (split or privacy or photo_rotate or photo_crop or edit in ("render", "watermark")) and save:
+                title = "Choose split output folder" if english else "나눈 PDF 저장 폴더"
+                if privacy:
+                    title = "Choose cleaned photo folder" if english else "메타데이터 제거 사진 저장 폴더"
+                if photo_rotate:
+                    title = "Choose rotated photo folder" if english else "회전 사진 저장 폴더"
+                if photo_crop:
+                    title = "Choose cropped photo folder" if english else "자른 사진 저장 폴더"
+                if edit == "render":
+                    title = "Choose PDF image folder" if english else "PDF 이미지 저장 폴더"
+                if edit == "watermark":
+                    title = "Choose watermarked photo folder" if english else "워터마크 사진 저장 폴더"
+                path = filedialog.askdirectory(
+                    parent=root, title=title, mustexist=True,
+                )
+                return {"path": path}
+            if save:
+                title = ("Save rotated PDF" if english else "회전한 PDF 저장") if rotate else (
+                    "Save merged PDF" if english else "합친 PDF 저장"
+                )
+                filename = "rotated.pdf" if rotate else "merged.pdf"
+                if edit in ("extract", "delete"):
+                    title = "Save PDF copy" if english else "PDF 사본 저장"
+                    filename = "extracted.pdf" if edit == "extract" else "pages-removed.pdf"
+                if edit == "reorder":
+                    title = "Save reordered PDF" if english else "순서를 변경한 PDF 저장"
+                    filename = "reordered.pdf"
+                if edit == "compress":
+                    title = "Save compressed PDF" if english else "압축한 PDF 저장"
+                    filename = "compressed.pdf"
+                if edit in ("password-set", "password-remove"):
+                    title = "Save PDF copy" if english else "PDF 사본 저장"
+                    filename = "protected.pdf" if edit == "password-set" else "unprotected.pdf"
+                if photos:
+                    title = "Save photos as PDF" if english else "사진 PDF 저장"
+                    filename = "photos.pdf"
+                extension = ".pdf"
+                if edit == "text":
+                    title = "Save extracted text" if english else "추출한 텍스트 저장"
+                    extension, filename = ".txt", "pdf-text.txt"
+                    filetypes = [("TXT", "*.txt")]
+                if stitch_format:
+                    title = "Save stitched photo" if english else "이어 붙인 사진 저장"
+                    extension = ".jpg" if stitch_format == "JPEG" else ".png"
+                    filename = "stitched" + extension
+                    filetypes = [("JPEG", "*.jpg *.jpeg")] if stitch_format == "JPEG" else [("PNG", "*.png")]
+                if target_format:
+                    title = "Save target-size image" if english else "목표 용량 이미지 저장"
+                    extension = ".jpg" if target_format == "JPEG" else ".webp"
+                    filename = "target-size" + extension
+                    filetypes = [("JPEG", "*.jpg *.jpeg")] if target_format == "JPEG" else [("WebP", "*.webp")]
+                path = filedialog.asksaveasfilename(
+                    parent=root, title=title, filetypes=filetypes, defaultextension=extension,
+                    initialfile=filename, confirmoverwrite=False,
+                )
+                return {"path": path}
+            if target_format:
+                path = filedialog.askopenfilename(
+                    parent=root, title="Select an image" if english else "이미지 선택",
+                    filetypes=[("JPG / PNG / WebP", "*.jpg *.jpeg *.png *.webp")],
+                )
+                return {"path": path}
+            if edit == "watermark-logo":
+                return {"path": filedialog.askopenfilename(
+                    parent=root, title="Select a PNG logo" if english else "PNG 로고 선택",
+                    filetypes=[("PNG", "*.png")],
+                )}
+            if rotate or split or (edit and edit != "watermark"):
+                title = "회전할 PDF 선택" if rotate else "나눌 PDF 선택" if split else "편집할 PDF 선택"
+                path = filedialog.askopenfilename(
+                    parent=root, title="Select a PDF file" if english else title,
+                    filetypes=filetypes,
+                )
+                return {"path": path}
+            title = "Select PDF files" if english else "PDF 파일 선택"
+            if photos or stitch_format:
+                title = "Select JPG or PNG photos" if english else "JPG·PNG 사진 선택"
+                filetypes = [("JPG / PNG", "*.jpg *.jpeg *.png")]
+            if privacy:
+                title = "Select JPEG or WebP photos" if english else "JPEG·WebP 사진 선택"
+                filetypes = [("JPEG / WebP", "*.jpg *.jpeg *.webp")]
+            if photo_rotate or photo_crop or edit == "watermark":
+                title = "Select JPG, PNG or WebP photos" if english else "JPG·PNG·WebP 사진 선택"
+                filetypes = [("JPG / PNG / WebP", "*.jpg *.jpeg *.png *.webp")]
+            paths = filedialog.askopenfilenames(
+                parent=root, title=title,
+                filetypes=filetypes,
+            )
+            return {"paths": list(paths)}
+        finally:
+            root.destroy()
+
+    def start_pdf_merge(self, paths: list[str], destination: str) -> dict:
+        from .pdf_tools import MAX_FILES, merge_pdfs
+
+        if not isinstance(paths, list) or not 2 <= len(paths) <= MAX_FILES:
+            return {"error": "count"}
+        if not isinstance(destination, str) or not destination or any(
+            not isinstance(path, str) or not path for path in paths
+        ):
+            return {"error": "path"}
+        return self._start_pdf_job(functools.partial(merge_pdfs, paths, destination), destination, len(paths))
+
+    def start_photos_to_pdf(self, paths: list[str], destination: str) -> dict:
+        from .pdf_tools import MAX_FILES, photos_to_pdf
+
+        if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_FILES:
+            return {"error": "photo_count"}
+        if any(not isinstance(path, str) or not path for path in [destination, *paths]):
+            return {"error": "path"}
+        task = functools.partial(photos_to_pdf, paths, destination)
+        return self._start_pdf_job(task, destination, len(paths))
+
+    def start_pdf_rotation(self, source: str, destination: str, angle: int, selection: str | None = None) -> dict:
+        from .pdf_tools import rotate_pdf
+
+        if any(not isinstance(path, str) or not path for path in (source, destination)):
+            return {"error": "path"}
+        task = functools.partial(rotate_pdf, source, destination, angle, selection)
+        return self._start_pdf_job(task, destination, 1)
+
+    def preview_pdf_split(self, source: str, folder: str, selection: str | None = None) -> dict:
+        from .pdf_tools import plan_pdf_split
+
+        if any(not isinstance(path, str) or not path for path in (source, folder)):
+            return {"error": "path"}
+        task = functools.partial(plan_pdf_split, source, folder, selection)
+        return self._start_pdf_job(task, folder, 1, kind="split")
+
+    def start_pdf_split(self, preview_id: str) -> dict:
+        from .pdf_tools import split_pdf
+
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("split")
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(split_pdf, plan)
+        return self._start_pdf_job(task, str(plan.folder), len(plan.outputs), kind="split", preview_id=preview_id)
+
+    def preview_pdf_images(self, source: str, folder: str, selection: str | None, fmt: str, scale: int) -> dict:
+        if any(not isinstance(path, str) or not path for path in (source, folder)):
+            return {"error": "path"}
+        task = functools.partial(pdf_tools.plan_pdf_images, source, folder, selection, fmt, scale)
+        return self._start_pdf_job(task, folder, 1, kind="render")
+
+    def start_pdf_images(self, preview_id: str) -> dict:
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("render")
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(pdf_tools.render_pdf_images, plan)
+        return self._start_pdf_job(task, str(plan.folder), len(plan.outputs), kind="render", preview_id=preview_id)
+
+    def preview_pdf_page_edit(self, source: str, destination: str, operation: str, selection: str) -> dict:
+        from .pdf_tools import plan_pdf_page_edit
+
+        if any(not isinstance(path, str) or not path for path in (source, destination)):
+            return {"error": "path"}
+        task = functools.partial(plan_pdf_page_edit, source, destination, operation, selection)
+        return self._start_pdf_job(task, destination, 1, kind="edit")
+
+    def start_pdf_page_edit(self, preview_id: str) -> dict:
+        return self._start_pdf_page_plan("edit", preview_id)
+
+    def inspect_pdf_page_order(self, source: str) -> dict:
+        if not isinstance(source, str) or not source:
+            return {"error": "path"}
+        return self._start_pdf_job(functools.partial(pdf_tools.inspect_pdf_page_order, source),
+                                   "", 1, kind="order-source")
+
+    def preview_pdf_page_order(self, source_id: str, destination: str, order: list[int]) -> dict:
+        if not isinstance(destination, str) or not destination:
+            return {"error": "path"}
+
+        def task(cancel, progress):
+            with self._pdf_merge_lock:
+                current = self._pdf_plans.get("order-source")
+                if not current or current[0] != source_id:
+                    raise pdf_tools.PdfMergeError("missing")
+                document = current[1]
+            return pdf_tools.plan_pdf_page_order(document, destination, order, cancel, progress)
+
+        return self._start_pdf_job(task, destination, 1, kind="order")
+
+    def start_pdf_page_order(self, preview_id: str) -> dict:
+        return self._start_pdf_page_plan("order", preview_id)
+
+    def start_pdf_compression(self, source: str, destination: str) -> dict:
+        if any(not isinstance(path, str) or not path for path in (source, destination)):
+            return {"error": "path"}
+        task = functools.partial(pdf_tools.compress_pdf, source, destination)
+        return self._start_pdf_job(task, destination, 1, kind="compress")
+
+    def preview_pdf_text(self, source: str, selection: str | None = None) -> dict:
+        if not isinstance(source, str) or not source:
+            return {"error": "path"}
+        task = functools.partial(pdf_tools.extract_pdf_text, source, selection)
+        return self._start_pdf_job(task, "", pdf_tools.MAX_TEXT_PAGES, kind="text")
+
+    def copy_pdf_text(self, preview_id: str) -> dict:
+        with self._pdf_merge_lock:
+            if self._pdf_merge_thread is not None and self._pdf_merge_thread.is_alive():
+                return {"error": "busy"}
+            current = self._pdf_plans.get("text")
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            try:
+                plan = current[1]
+                plan.revalidate_source()
+                _write_path_clipboard(plan.output())
+            except pdf_tools.PdfMergeError as exc:
+                return {"error": exc.code}
+            except OSError:
+                return {"error": "text_clipboard"}
+            return {"characters": plan.characters}
+
+    def start_pdf_text_save(self, preview_id: str, destination: str) -> dict:
+        if not isinstance(destination, str) or not destination:
+            return {"error": "path"}
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("text")
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(pdf_tools.save_pdf_text, plan, destination)
+        return self._start_pdf_job(task, destination, 1, kind="text-save", preview_id=preview_id, plan_kind="text")
+
+    def clear_pdf_text(self, preview_id: str) -> None:
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("text")
+            if current and current[0] == preview_id:
+                self._pdf_plans.pop("text")
+                if self._pdf_merge_job and self._pdf_merge_job[0]["id"] == preview_id:
+                    self._pdf_merge_job[0].pop("text_pages", None)
+
+    def choose_text_encoding_path(self, source: str = "") -> dict:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        if not isinstance(source, str):
+            return {"error": "path"}
+        english = self.get_ui_language()["language"] == "en"
+        path = Path(source) if source else None
+        if path and path.suffix.lower() not in TEXT_ENCODING_SUFFIXES:
+            return {"error": "encoding_format"}
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            if path:
+                suffix = path.suffix
+                title = "Save converted text copy" if english else "인코딩 변환 사본 저장"
+                value = filedialog.asksaveasfilename(
+                    parent=root, title=title, defaultextension=suffix,
+                    filetypes=[(suffix[1:].upper(), "*" + suffix)],
+                    initialfile=path.stem + "_converted" + suffix, confirmoverwrite=False,
+                )
+            else:
+                title = "Select a text file" if english else "텍스트 파일 선택"
+                value = filedialog.askopenfilename(
+                    parent=root, title=title, filetypes=[("TXT / CSV / TSV / LOG", "*.txt *.csv *.tsv *.log")],
+                )
+            return {"path": value}
+        finally:
+            root.destroy()
+
+    def preview_text_encoding(self, source: str, selected: str, target: str) -> dict:
+        if not isinstance(source, str) or not source:
+            return {"error": "path"}
+        task = functools.partial(plan_text_encoding, source, selected, target)
+        return self._start_pdf_job(task, "", 1, kind="encoding")
+
+    def start_text_encoding_save(self, preview_id: str, destination: str) -> dict:
+        if not isinstance(destination, str) or not destination:
+            return {"error": "path"}
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("encoding")
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(save_text_encoding, plan, destination)
+        return self._start_pdf_job(task, destination, 1, kind="encoding-save", preview_id=preview_id,
+                                   plan_kind="encoding")
+
+    def clear_text_encoding(self, preview_id: str) -> None:
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("encoding")
+            if current and current[0] == preview_id:
+                self._pdf_plans.pop("encoding")
+                if self._pdf_merge_job and self._pdf_merge_job[0]["id"] == preview_id:
+                    self._pdf_merge_job[0].pop("preview", None)
+
+    def start_pdf_password(self, source, destination, operation, password, confirmation, authorized) -> dict:
+        if any(not isinstance(path, str) or not path for path in (source, destination)):
+            return {"error": "path"}
+        if operation not in ("set", "remove"):
+            return {"error": "password_format"}
+        if operation == "remove" and authorized is not True:
+            return {"error": "password_authority"}
+        if not isinstance(password, str) or not 1 <= len(password) <= 127:
+            return {"error": "password_length"}
+        if operation == "set" and password != confirmation:
+            return {"error": "password_match"}
+        try:
+            secret = bytearray(password, "utf-8")
+        except UnicodeEncodeError:
+            return {"error": "password_length"}
+        finally:
+            password = confirmation = None
+        if len(secret) > 127:
+            secret.clear()
+            return {"error": "password_length"}
+
+        def task(cancel, progress):
+            try:
+                return pdf_tools.change_pdf_password(source, destination, operation, secret, cancel, progress)
+            finally:
+                secret.clear()
+
+        started = False
+        try:
+            result = self._start_pdf_job(task, destination, 1, kind="password")
+            started = "id" in result
+            return result
+        finally:
+            if not started:
+                secret.clear()
+
+    def _start_pdf_page_plan(self, kind, preview_id):
+        from .pdf_tools import edit_pdf_pages
+
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get(kind)
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(edit_pdf_pages, plan)
+        return self._start_pdf_job(task, str(plan.destination), 1, kind=kind, preview_id=preview_id)
+
+    def preview_photo_stitch(self, paths: list[str], destination: str, options: dict) -> dict:
+        from .image_converter import MAX_STITCH_PHOTOS, plan_photo_stitch
+
+        if not isinstance(paths, list) or not 2 <= len(paths) <= MAX_STITCH_PHOTOS:
+            return {"error": "stitch_count"}
+        if any(not isinstance(path, str) or not path for path in [destination, *paths]):
+            return {"error": "path"}
+        task = functools.partial(plan_photo_stitch, paths, destination, options)
+        return self._start_pdf_job(task, destination, len(paths), kind="stitch")
+
+    def start_photo_stitch(self, preview_id: str) -> dict:
+        from .image_converter import stitch_photos
+
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get("stitch")
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(stitch_photos, plan)
+        return self._start_pdf_job(task, str(plan.destination), len(plan.photos), kind="stitch", preview_id=preview_id)
+
+    def start_fit_image_target(self, source: str, destination: str, options: dict) -> dict:
+        from .image_converter import MAX_TARGET_ATTEMPTS, fit_image_to_target
+
+        if any(not isinstance(path, str) or not path for path in (source, destination)):
+            return {"error": "target_path"}
+        task = functools.partial(fit_image_to_target, source, destination, options)
+        return self._start_pdf_job(task, destination, MAX_TARGET_ATTEMPTS, kind="target")
+
+    def choose_privacy_paths(self, save: bool = False) -> dict:
+        return self.choose_pdf_paths(save, privacy=True)
+
+    def start_photo_privacy(self, paths: list[str], folder: str, keep_icc: bool) -> dict:
+        from .image_converter import MAX_PRIVACY_PHOTOS, remove_photo_metadata
+
+        if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_PRIVACY_PHOTOS:
+            return {"error": "privacy_count"}
+        if any(not isinstance(path, str) or not path for path in [folder, *paths]):
+            return {"error": "privacy_path"}
+        task = functools.partial(remove_photo_metadata, paths, folder, keep_icc)
+        return self._start_pdf_job(task, folder, len(paths), kind="privacy")
+
+    def choose_photo_rotation_paths(self, save: bool = False) -> dict:
+        return self.choose_pdf_paths(save, photo_rotate=True)
+
+    def preview_photo_rotation(self, paths: list[str], folder: str, angle: int, keep_icc: bool) -> dict:
+        if not isinstance(paths, list) or not 1 <= len(paths) <= image_converter.MAX_ROTATE_PHOTOS:
+            return {"error": "rotate_count"}
+        if any(not isinstance(path, str) or not path for path in [folder, *paths]):
+            return {"error": "path"}
+        task = functools.partial(image_converter.plan_photo_rotation, paths, folder, angle, keep_icc)
+        return self._start_pdf_job(task, folder, len(paths), kind="photo-rotate")
+
+    def start_photo_rotation(self, preview_id: str) -> dict:
+        return self._start_photo_transform(preview_id, "photo-rotate", image_converter.rotate_photos)
+
+    def choose_photo_crop_paths(self, save: bool = False) -> dict:
+        return self.choose_pdf_paths(save, photo_crop=True)
+
+    def preview_photo_crop(self, paths: list[str], folder: str, ratio: list, anchor: str, keep_icc: bool) -> dict:
+        if not isinstance(paths, list) or not 1 <= len(paths) <= image_converter.MAX_ROTATE_PHOTOS:
+            return {"error": "crop_count"}
+        if any(not isinstance(path, str) or not path for path in [folder, *paths]):
+            return {"error": "path"}
+        task = functools.partial(image_converter.plan_photo_crop, paths, folder, ratio, anchor, keep_icc)
+        return self._start_pdf_job(task, folder, len(paths), kind="photo-crop")
+
+    def start_photo_crop(self, preview_id: str) -> dict:
+        return self._start_photo_transform(preview_id, "photo-crop", image_converter.crop_photos)
+
+    def choose_photo_watermark_paths(self, save: bool = False) -> dict:
+        return self.choose_pdf_paths(save, edit="watermark")
+
+    def choose_photo_watermark_logo(self) -> dict:
+        return self.choose_pdf_paths(edit="watermark-logo")
+
+    def preview_photo_watermark(self, paths: list[str], folder: str, options: dict, keep_icc: bool) -> dict:
+        if not isinstance(paths, list) or not 1 <= len(paths) <= image_converter.MAX_ROTATE_PHOTOS:
+            return {"error": "watermark_count"}
+        if any(not isinstance(path, str) or not path for path in [folder, *paths]):
+            return {"error": "path"}
+        task = functools.partial(image_converter.plan_photo_watermark, paths, folder, options, keep_icc)
+        return self._start_pdf_job(task, folder, len(paths), kind="photo-watermark")
+
+    def start_photo_watermark(self, preview_id: str) -> dict:
+        return self._start_photo_transform(preview_id, "photo-watermark", image_converter.watermark_photos)
+
+    def _start_photo_transform(self, preview_id, kind, transform):
+        with self._pdf_merge_lock:
+            current = self._pdf_plans.get(kind)
+            if not current or current[0] != preview_id:
+                return {"error": "missing"}
+            plan = current[1]
+        task = functools.partial(transform, plan)
+        return self._start_pdf_job(task, str(plan.folder), len(plan.photos), kind=kind, preview_id=preview_id)
+
+    def choose_file_health_paths(self, folder: bool) -> dict:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        title = self.get_ui_language()["messages"]["health_folder" if folder else "health_files"]
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            if folder:
+                return {"folder": filedialog.askdirectory(parent=root, title=title) or ""}
+            paths = filedialog.askopenfilenames(parent=root, title=title)
+            if len(paths) > MAX_INSPECTION_INPUTS:
+                return {"error": "limit"}
+            return {"paths": list(paths)}
+        finally:
+            root.destroy()
+
+    def start_file_health(self, paths, folder) -> dict:
+        if (not isinstance(paths, list) or len(paths) > MAX_INSPECTION_INPUTS
+                or any(not isinstance(path, str) or not path for path in paths)
+                or not isinstance(folder, str) or not (paths or folder)):
+            return {"error": "path"}
+        return self._start_pdf_job(functools.partial(inspect_file_health, paths, folder), "",
+                                   len(paths), kind="health")
+
+    def reveal_file_health_result(self, job_id: str, index: int) -> dict:
+        with self._pdf_merge_lock:
+            if not self._pdf_merge_job or self._pdf_merge_job[0]["id"] != job_id:
+                return {"success": False}
+            rows = self._pdf_merge_job[0].get("rows", [])
+            if type(index) is not int or not 0 <= index < len(rows) or rows[index]["status"] == "access":
+                return {"success": False}
+            value = rows[index]["path"]
+        try:
+            path = pdf_tools._absolute_path(value)
+            info = path.lstat()
+            if is_link(info):
+                return {"success": False}
+            pdf_tools._path_info(path, directory=stat.S_ISDIR(info.st_mode))
+            return self._reveal_file_location(str(path), allow_parent=False)
+        except (OSError, pdf_tools.PdfMergeError):
+            return {"success": False}
+
+    def _start_pdf_job(self, task, destination, total, *, kind=None, preview_id=None, plan_kind=None) -> dict:
+        from .pdf_tools import PdfMergeError
+
+        cancel = threading.Event()
+        state = {
+            "id": uuid.uuid4().hex, "status": "running", "phase": "checking",
+            "completed": 0, "total": total, "file": "",
+        }
+
+        def progress(phase, completed, file):
+            with self._pdf_merge_lock:
+                state.update(phase=phase, completed=completed, file=file)
+
+        def run():
+            try:
+                outcome = task(cancel, progress)
+            except PdfMergeError as exc:
+                result = {"status": "cancelled" if exc.code == "cancelled" else "failed",
+                          "error": exc.code, "file": exc.file}
+            except MemoryError:
+                error = {"stitch": "stitch_limit", "target": "target_limit", "photo-rotate": "rotate_limit",
+                         "photo-crop": "crop_limit", "photo-watermark": "watermark_limit"}.get(kind, "limit")
+                result = {"status": "failed", "error": error, "file": ""}
+            except Exception:  # noqa: BLE001 - Always leave the bridge job in a terminal state.
+                result = {"status": "failed", "error": "io", "file": state["file"]}
+            else:
+                with self._pdf_merge_lock:
+                    if (kind in ("split", "edit", "stitch", "order-source", "order", "photo-rotate", "photo-crop",
+                                 "photo-watermark", "render", "text", "encoding")
+                            and preview_id is None):
+                        if cancel.is_set():
+                            state.update(status="cancelled", error="cancelled")
+                        elif kind == "text" and not outcome.characters:
+                            state.update(outcome.review(), status="empty")
+                        else:
+                            self._pdf_plans[kind] = (state["id"], outcome)
+                            state.update(outcome.review(), status="preview")
+                    elif kind in ("split", "privacy", "photo-rotate", "photo-crop", "photo-watermark",
+                                  "compress", "render", "password", "text-save", "encoding-save", "health"):
+                        state.update(outcome)
+                    elif kind in ("stitch", "target"):
+                        state.update(outcome, status="done", file="")
+                    else:
+                        state.update(status="done", pages=outcome, path=destination, file="")
+                return
+            with self._pdf_merge_lock:
+                state.update(result)
+
+        with self._pdf_merge_lock:
+            if self._pdf_merge_thread is not None and self._pdf_merge_thread.is_alive():
+                return {"error": "busy"}
+            if preview_id is not None and self._pdf_plans.get(plan_kind or kind, (None,))[0] != preview_id:
+                return {"error": "missing"}
+            # Let a pending native call or plaintext cleanup finish after window closure.
+            thread = threading.Thread(target=run, name="pdf-job",
+                                      daemon=False if kind in ("render", "password", "text-save", "encoding-save") else None)
+            try:
+                thread.start()
+            except RuntimeError:
+                return {"error": "io"}
+            if kind is not None:
+                self._pdf_plans.pop(kind, None)
+            if kind == "order-source":
+                self._pdf_plans.pop("order", None)
+            self._pdf_merge_job = (state, cancel)
+            self._pdf_merge_thread = thread
+        return {"id": state["id"]}
+
+    def get_pdf_merge(self, job_id: str) -> dict:
+        with self._pdf_merge_lock:
+            if not self._pdf_merge_job or self._pdf_merge_job[0]["id"] != job_id:
+                return {"error": "missing"}
+            state, cancel = self._pdf_merge_job
+            result = state.copy()
+            if result["status"] == "running" and cancel.is_set():
+                result["status"] = "cancelling"
+            return result
+
+    def cancel_pdf_merge(self, job_id: str) -> dict:
+        with self._pdf_merge_lock:
+            if not self._pdf_merge_job or self._pdf_merge_job[0]["id"] != job_id:
+                return {"error": "missing"}
+            state, cancel = self._pdf_merge_job
+            if state["status"] == "running":
+                cancel.set()
+            return {"success": True}
+
+    def _stop_pdf_merge(self) -> None:
+        with self._pdf_merge_lock:
+            self._pdf_plans.pop("text", None)
+            self._pdf_plans.pop("encoding", None)
+            if self._pdf_merge_job:
+                self._pdf_merge_job[1].set()
+                self._pdf_merge_job[0].pop("text_pages", None)
+                self._pdf_merge_job[0].pop("preview", None)
 
     def get_dashboard_summary(self) -> Dict[str, Any]:
         """Return dashboard statistics."""
@@ -2069,10 +3021,19 @@ class WebviewApi:
         job = {"id": search_id, "root": root, "cancel": cancel, "result": None, "progress": {"phase": "searching"}}
         if kind == "search":
             job.update(preview=[], preview_ready=threading.Event(), finished=threading.Event())
+        tool_input_stats = {}
 
         def match_with_preview(path, info):
             if not match(path, info):
                 return False
+            if path.suffix.lower() in _SEARCH_TOOL_SUFFIXES:
+                try:
+                    # Windows DirEntry.stat() leaves the file ID unset.
+                    current = path.lstat()
+                    if fingerprint(current)[2:] == fingerprint(info)[2:]:
+                        tool_input_stats[path] = current
+                except OSError:
+                    pass  # Listing stays intact. Transfers require a verified search-time ID.
             # The search engine checks protection before evaluating the match.
             if len(job["preview"]) < 20:
                 with self._file_search_lock:
@@ -2095,6 +3056,10 @@ class WebviewApi:
                     analysis = {"candidate_count": len(found.matches) + (found.status == "limit")}
                 else:
                     found = search_files(root, match_with_preview if kind == "search" else match, recursive, cancel)
+                if tool_input_stats:
+                    for index, (path, info) in enumerate(found.matches):
+                        if path in tool_input_stats:
+                            found.matches[index] = (path, tool_input_stats[path])
                 try:
                     if found.status in {"completed", "partial"}:
                         if kind == "versions":
@@ -2191,12 +3156,16 @@ class WebviewApi:
                 if root != job["root"] or (result is not None and recursive != result.recursive):
                     self._invalidate_file_search_filter(job)
                 if result is not None and result.status == "completed" and self._file_search_filter_is_current(job):
-                    matches = [row for row in result.matches if match(*row)]
+                    matches, source_ids = [], []
+                    for source_id, row in enumerate(result.matches):
+                        if match(*row):
+                            matches.append(row)
+                            source_ids.append(source_id)
                     filtered = FileSearch(recursive, matches=matches, total_bytes=sum(info.st_size for _, info in matches),
                                           protected_count=result.protected_count)
                     view_id = uuid.uuid4().hex
-                    job["filtered"] = {"id": view_id, "result": filtered}
-                    return self._file_search_page(filtered, 0, filtered_id=view_id)
+                    job["filtered"] = {"id": view_id, "result": filtered, "source_ids": source_ids}
+                    return self._file_search_page(filtered, 0, filtered_id=view_id, source_ids=source_ids)
         return {"error": "결과 내 검색을 사용하려면 새 검색을 완료하세요.", "invalidated": True}
 
     def _file_search_result_for_view(self, job, view_id):
@@ -2275,7 +3244,8 @@ class WebviewApi:
                 filtered = self._file_search_result_for_view(job, search_id)
                 if filtered is None:
                     return {"error": "이전 완료 목록을 사용할 수 없습니다. 새 검색을 실행하세요.", "invalidated": True}
-                return self._file_search_page(filtered, page, filtered_id=search_id)
+                return self._file_search_page(filtered, page, filtered_id=search_id,
+                                              source_ids=job["filtered"]["source_ids"])
             result = job["result"]
             if result is None:
                 if job["cancel"].is_set():
@@ -2290,7 +3260,7 @@ class WebviewApi:
         return self._file_search_page(result, page, can_filter=can_filter)
 
     @staticmethod
-    def _file_search_page(result, page, *, filtered_id=None, can_filter=False):
+    def _file_search_page(result, page, *, filtered_id=None, can_filter=False, source_ids=None):
         page_size = 100
         count = len(result.matches)
         pages = max(1, (count + page_size - 1) // page_size)
@@ -2303,7 +3273,8 @@ class WebviewApi:
             "protected_count": result.protected_count, "error_count": result.error_count,
             "errors": result.errors, "page": page, "pages": pages,
             "rows": [
-                {"id": index, "name": path.name, "path": str(path), "size_bytes": str(info.st_size),
+                {"id": index, "selection_id": index if source_ids is None else source_ids[index],
+                 "name": path.name, "path": str(path), "size_bytes": str(info.st_size),
                  "created": _search_display_time(getattr(info, "st_birthtime_ns", info.st_ctime_ns)),
                  "modified": _search_display_time(info.st_mtime_ns)}
                 for index, (path, info) in enumerate(result.matches[offset:offset + page_size], offset)
@@ -2338,7 +3309,93 @@ class WebviewApi:
             return self._reveal_file_location(str(path.parent), allow_parent=False)
         return self._reveal_file_location(str(path), allow_parent=False)
 
-    def _select_listing_rows(self, source: str, result_id: str, ids: list | None):
+    def prepare_search_tool_inputs(self, search_id: str, view_id: str, ids: list[int],
+                                   target: str, existing: list[str], action: str) -> dict:
+        """Resolve the selected search IDs in click order and prepare a tool input list."""
+        if (not isinstance(target, str) or target not in _SEARCH_TOOL_INPUTS
+                or action not in ("add", "replace") or not isinstance(existing, list)
+                or not all(isinstance(value, str) for value in existing)
+                or not isinstance(ids, list) or not ids or any(type(value) is not int for value in ids)):
+            return {"error": "selection"}
+        formats, minimum, maximum = _SEARCH_TOOL_INPUTS[target]
+        with self._file_search_lock:
+            job = self._file_search_job
+            if not job or job["id"] != search_id or self._file_search_result_for_view(job, view_id) is None:
+                return {"error": "expired"}
+            result = job["result"]
+            if result.status not in ("completed", "partial", "cancelled") or any(
+                    not 0 <= value < len(result.matches) for value in ids):
+                return {"error": "selection"}
+        with self._pdf_merge_lock:
+            if self._pdf_merge_thread is not None and self._pdf_merge_thread.is_alive():
+                return {"error": "busy"}
+
+        kept, pending, identities = [], [], set()
+        excluded = Counter()
+        try:
+            if action == "add":
+                if len(existing) > maximum:
+                    return {"error": "existing"}
+                for value in existing:
+                    identity, evidence = _search_tool_input(value, formats)
+                    if identity in identities:
+                        return {"error": "existing"}
+                    identities.add(identity)
+                    kept.append((value, evidence))
+        except (OSError, pdf_tools.PdfMergeError):
+            return {"error": "existing"}
+
+        for index in ids:
+            path, saved = result.matches[index]
+            if path.suffix.lower() not in formats:
+                excluded["format"] += 1
+                continue
+            try:
+                identity, evidence = _search_tool_input(str(path), formats, saved)
+            except pdf_tools.PdfMergeError as exc:
+                reason = "missing" if isinstance(exc.__cause__, (FileNotFoundError, NotADirectoryError)) else exc.code
+                excluded[reason] += 1
+                continue
+            except (FileNotFoundError, NotADirectoryError):
+                excluded["missing"] += 1
+                continue
+            except OSError:
+                excluded["io"] += 1
+                continue
+            if identity in identities:
+                excluded["duplicate"] += 1
+            elif len(kept) + len(pending) >= maximum:
+                excluded["limit"] += 1
+            else:
+                identities.add(identity)
+                pending.append((str(path), evidence))
+
+        paths = []
+        for value, expected in (*kept, *pending):
+            try:
+                if fingerprint(pdf_tools._path_info(Path(value))) != expected:
+                    raise pdf_tools.PdfMergeError("changed")
+            except pdf_tools.PdfMergeError as exc:
+                if len(paths) < len(kept):
+                    return {"error": "existing"}
+                excluded[exc.code] += 1
+                continue
+            paths.append(value)
+        with self._file_search_lock:
+            if job is not self._file_search_job or self._file_search_result_for_view(job, view_id) is None:
+                return {"error": "expired"}
+        with self._pdf_merge_lock:
+            if self._pdf_merge_thread is not None and self._pdf_merge_thread.is_alive():
+                return {"error": "busy"}
+        transferred = len(paths) - len(kept)
+        outcome = {"excluded": dict(excluded), "transferred": transferred, "minimum": minimum, "maximum": maximum}
+        if not transferred or len(paths) < minimum:
+            if transferred:
+                outcome["excluded"]["minimum"] = transferred
+            return {**outcome, "transferred": 0, "error": "minimum" if transferred else "empty"}
+        return {**outcome, "paths": paths}
+
+    def _select_listing_rows(self, source: str, result_id: str, ids: list | None, stable_ids=False):
         if not isinstance(result_id, str) or not result_id:
             raise SafetyError("먼저 검색 또는 검사를 완료하세요.")
         if source == "search":
@@ -2347,7 +3404,8 @@ class WebviewApi:
                 result = self._file_search_result_for_view(job, result_id)
                 if result is None or result.status == "failed":
                     raise SafetyError("현재 검색 결과를 찾을 수 없습니다.")
-            rows = enumerate(result.matches)
+                filtered_ids = job["filtered"]["source_ids"] if stable_ids and result_id != job["id"] else None
+            rows = enumerate(result.matches) if filtered_ids is None else zip(filtered_ids, result.matches, strict=True)
             status = {"completed": "완료", "partial": "부분 완료", "cancelled": "취소"}[result.status]
         elif source == "cleaner":
             result = self._scan_result
@@ -2368,15 +3426,16 @@ class WebviewApi:
         for token, row in rows:
             if requested is None or token in requested:
                 selected.setdefault(token, row)
-        if requested is not None and requested != selected.keys():
+        if (requested is not None and requested != selected.keys()
+                and not (source == "search" and filtered_ids is not None)):
             raise SafetyError("현재 목록에 없는 선택 항목이 있습니다.")
         if not selected:
             raise SafetyError("처리할 결과가 없습니다.")
         return tuple(selected.values()), status
 
-    def copy_listing_paths(self, source: str, result_id: str, ids: list | None) -> dict:
+    def copy_listing_paths(self, source: str, result_id: str, ids: list | None, stable_ids=False) -> dict:
         try:
-            rows, _ = self._select_listing_rows(source, result_id, ids)
+            rows, _ = self._select_listing_rows(source, result_id, ids, stable_ids)
             _write_path_clipboard("\r\n".join(str(path) for path, _ in rows))
             return {"success": True, "count": len(rows)}
         except (SafetyError, OSError, UnicodeError) as exc:
@@ -2390,15 +3449,15 @@ class WebviewApi:
         except (SafetyError, OSError, ValueError) as exc:
             return {"success": False, "error": f"상위 폴더 열기 실패: {exc}"}
 
-    def export_listing(self, source: str, result_id: str, ids: list | None, file_format: str) -> dict:
+    def export_listing(self, source: str, result_id: str, ids: list | None, file_format: str, stable_ids=False) -> dict:
         if file_format not in ("csv", "txt"):
             return {"saved": False, "error": "TXT 또는 CSV를 선택하세요."}
         try:
-            rows, status = self._select_listing_rows(source, result_id, ids)
+            rows, status = self._select_listing_rows(source, result_id, ids, stable_ids)
             destination = _choose_result_export(file_format)
             if not destination:
                 return {"saved": False, "cancelled": True}
-            self._select_listing_rows(source, result_id, ids)
+            self._select_listing_rows(source, result_id, ids, stable_ids)
             path = _protection_path(destination)
             if path.suffix.lower() != f".{file_format}":
                 raise SafetyError(f"저장 파일의 확장자는 .{file_format}여야 합니다.")
@@ -3411,6 +4470,130 @@ class WebviewApi:
                         row.update(state="incomplete", reason=reason)
                 job.update(status=status, reason=reason, current="", phase="")
 
+    def start_backup_preview(self, source: str, destination: str, exclusions: list[str]) -> dict:
+        if (not isinstance(source, str) or not isinstance(destination, str) or not source or not destination
+                or not isinstance(exclusions, list) or any(not isinstance(name, str) for name in exclusions)):
+            return {"error": "exclusions"}
+        names = tuple(name.replace("\\", "/") for name in exclusions)
+        if (len(set(names)) != len(names)
+                or any(any(part in {"", ".", ".."} or ntpath.isreserved(part)
+                           for part in name.split("/")) for name in names)):
+            return {"error": "exclusions"}
+        with self._external_copy_lock:
+            old = self._backup_job
+            if old and old["status"] in {"previewing", "running"}:
+                return {"error": "busy"}
+            job = {"id": uuid.uuid4().hex, "cancel": threading.Event(), "status": "previewing",
+                   "plan": None, "error": "", "phase": "checking", "bytes": 0, "zip_bytes": 0}
+            self._backup_job = job
+            try:
+                self._backup_thread = threading.Thread(target=self._run_backup,
+                                                       args=(job, (source, destination, names)), daemon=True)
+                self._backup_thread.start()
+            except RuntimeError:
+                self._backup_job = old
+                self._backup_thread = None
+                return {"error": "failed"}
+        return {"job_id": job["id"]}
+
+    def approve_backup(self, job_id: str) -> dict:
+        with self._external_copy_lock:
+            job = self._backup_job
+            if not job or job["id"] != job_id or job["status"] != "ready":
+                return {"error": "approval"}
+            job["status"] = "running"
+            try:
+                self._backup_thread = threading.Thread(target=self._run_backup, args=(job,), daemon=True)
+                self._backup_thread.start()
+            except RuntimeError:
+                job["status"] = "ready"
+                self._backup_thread = None
+                return {"error": "failed"}
+        return {"success": True}
+
+    def cancel_backup(self, job_id: str) -> dict:
+        with self._external_copy_lock:
+            job = self._backup_job
+            if not job or job["id"] != job_id or job["status"] not in {"previewing", "running"}:
+                return {"error": "approval"}
+            job["cancel"].set()
+        return {"success": True}
+
+    def get_backup(self, job_id: str) -> dict:
+        with self._external_copy_lock:
+            job = self._backup_job
+            if not job or job["id"] != job_id:
+                return {"error": "approval"}
+            plan = job["plan"]
+            status = job["status"]
+            if status in {"previewing", "running"} and job["cancel"].is_set():
+                status = "cancelling"
+            return {"status": status, "error": job["error"], "phase": job["phase"],
+                    "bytes": str(job["bytes"]), "zip_bytes": str(job["zip_bytes"]),
+                    "plan": {"source": str(plan.source), "target": str(plan.target),
+                             "total": str(plan.total), "free": str(plan.volume.free),
+                             "filesystem": plan.volume.filesystem, "required": str(plan.required),
+                             "files": job["files"], "exclusions": list(plan.exclusions)} if plan else None}
+
+    def _stop_backup(self):
+        with self._external_copy_lock:
+            worker = self._backup_thread
+            if self._backup_job:
+                self._backup_job["cancel"].set()
+        if worker:
+            worker.join()
+
+    def _run_backup(self, job, preview=None):
+        def checkpoint():
+            if job["cancel"].is_set():
+                raise ScanCancelled()
+
+        def progress(phase, amount):
+            with self._external_copy_lock:
+                job["bytes"] = (job["bytes"] if job["phase"] == phase else 0) + amount
+                job["phase"] = phase
+
+        def publish(stage, target, size):
+            with self._external_copy_lock:
+                checkpoint()
+                os.rename(stage, target)  # Windows rename fails if the destination exists.
+                job["status"] = "completed"
+                job["zip_bytes"] = size
+
+        status, error, values = "failed", "failed", {}
+        try:
+            if preview is not None:
+                plan = _plan_backup(*preview, checkpoint)
+                values = {"plan": plan, "files": sum(bool(name) and not name.endswith("/") for name in plan.entries)}
+                status = "ready"
+            else:
+                stage_size = _write_backup(job["plan"], checkpoint, progress, publish)
+                values = {"zip_bytes": stage_size}
+                status = "completed"
+            error = ""
+        except ScanCancelled:
+            status, error = "cancelled", ""
+        except SafetyError as exc:
+            error = str(exc)
+            if error not in {"unsafe_path", "destination", "self_include", "changed", "exclusions",
+                             "space", "fat32", "locked", "collision", "verify", "stage_cleanup"}:
+                error = "unsafe_path"
+        except FileExistsError:
+            error = "collision"
+        except FileNotFoundError:
+            error = "changed"
+        except zipfile.BadZipFile:
+            error = "verify"
+        except OSError as exc:
+            error = "space" if exc.errno == errno.ENOSPC or getattr(exc, "winerror", None) in {39, 112} else "io"
+        except (ValueError, zipfile.LargeZipFile):
+            error = "verify"
+        finally:
+            with self._external_copy_lock:
+                if status == "ready" and job["cancel"].is_set():
+                    status, error, values = "cancelled", "", {}
+                job.update(status=status, error=error, **values)
+
     def open_download_file(self, filepath: str) -> Dict[str, Any]:
         """Open a downloaded file safely."""
         return self._open_file_safely(filepath)
@@ -3807,9 +4990,9 @@ class WebviewApi:
     # -------------------------------------------------------------
     # 4. Similar Photos (similar_photos.py)
     # -------------------------------------------------------------
-    def start_similar_photos_scan(self, folder_path: str, threshold: int = 5) -> bool:
+    def start_similar_photos_scan(self, folder_path: str, threshold: int = 5, compare_rotations: bool = False) -> bool:
         """Start similar photos scan in background thread."""
-        if self._photo_busy:
+        if self._photo_busy or type(compare_rotations) is not bool:
             return False
         self._photo_busy = True
         self._photo_cancel_token.clear()
@@ -3831,7 +5014,8 @@ class WebviewApi:
 
         def work():
             try:
-                res = find_similar_photos([folder_path], max_hamming_distance=threshold, callback=cb)
+                res = find_similar_photos([folder_path], max_hamming_distance=threshold, callback=cb,
+                                          compare_rotations=compare_rotations)
                 self._photo_result = res
             except Exception as e:
                 self._photo_progress["error"] = str(e)
@@ -3859,7 +5043,10 @@ class WebviewApi:
         """Get formatted similar photos scan results."""
         if not self._photo_result:
             return {"group_count": 0, "total_images": 0, "groups": []}
-        res = self._photo_result
+        return self._similar_photos_payload(self._photo_result)
+
+    @staticmethod
+    def _similar_photos_payload(res) -> dict:
         groups_out = []
         for grp in res.groups:
             items_out = []
@@ -3875,55 +5062,44 @@ class WebviewApi:
                     "is_protected": getattr(it, "is_protected", False),
                     "protection_reason": getattr(it, "protection_reason", ""),
                 })
+                if res.compare_rotations and grp.rotation_reference:
+                    items_out[-1]["alignment_degrees"] = it.alignment_degrees
             groups_out.append({
                 "group_id": grp.group_id,
                 "similarity_pct": grp.similarity_pct,
                 "items": items_out,
             })
+            if res.compare_rotations:
+                groups_out[-1]["rotation_reference"] = grp.rotation_reference
         return {
             "group_count": len(res.groups),
             "total_images": res.total_images_processed,
             "groups": groups_out,
+            "compare_rotations": res.compare_rotations,
         }
 
-    def scan_similar_photos(self, folder_path: str, threshold: int = 5) -> Dict[str, Any]:
+    def scan_similar_photos(self, folder_path: str, threshold: int = 5, compare_rotations: bool = False) -> Dict[str, Any]:
         """Scan visually similar photos synchronously (for test compatibility)."""
-        res = find_similar_photos([folder_path], max_hamming_distance=threshold)
+        res = find_similar_photos([folder_path], max_hamming_distance=threshold, compare_rotations=compare_rotations)
+        return self._similar_photos_payload(res)
 
-        groups_out = []
-        for grp in res.groups:
-            items_out = []
-            for it in grp.items:
-                items_out.append({
-                    "name": os.path.basename(it.path),
-                    "path": it.path,
-                    "resolution": f"{it.width} x {it.height}",
-                    "size": human_size(it.size),
-                    "is_keep": it.is_keep_candidate,
-                    "recommendation": it.keep_reason,
-                    "is_cloud_sync": getattr(it, "is_cloud_sync", False),
-                    "is_protected": getattr(it, "is_protected", False),
-                    "protection_reason": getattr(it, "protection_reason", ""),
-                })
-            groups_out.append({
-                "group_id": grp.group_id,
-                "similarity_pct": grp.similarity_pct,
-                "items": items_out,
-            })
-
-        return {
-            "group_count": len(res.groups),
-            "total_images": res.total_images_processed,
-            "groups": groups_out,
-        }
-
-    def get_photo_thumbnail(self, image_path: str) -> str:
+    def get_photo_thumbnail(self, image_path: str, correct_orientation: bool = False) -> str:
         """Return base64 data URI for photo thumbnail."""
-        if not PILLOW_AVAILABLE or not os.path.isfile(image_path):
+        if not PILLOW_AVAILABLE or (not correct_orientation and not os.path.isfile(image_path)):
             return ""
 
         try:
+            if correct_orientation:
+                path = pdf_tools._absolute_path(image_path)
+                if pdf_tools._path_info(path).st_size > 48 * 1024 * 1024:
+                    return ""
             with Image.open(image_path) as img:
+                if correct_orientation:
+                    from PIL import ImageOps
+
+                    if max(img.size) > 16_000 or img.width * img.height > 40_000_000:
+                        return ""
+                    ImageOps.exif_transpose(img, in_place=True)
                 img.thumbnail((320, 240))
                 buf = io.BytesIO()
                 fmt = "JPEG" if img.format in ("JPEG", "JPG") else "PNG"
@@ -3998,6 +5174,8 @@ class WebviewApi:
         if self._photo_result:
             for grp in list(self._photo_result.groups):
                 grp.items = [it for it in grp.items if os.path.abspath(it.path) != abs_target]
+                if grp.rotation_reference == abs_target:
+                    grp.rotation_reference = ""
                 if len(grp.items) < 2:
                     self._photo_result.groups.remove(grp)
 
@@ -4309,33 +5487,67 @@ class WebviewApi:
         ]
         return response
 
-    def compare_folders(self, src: str, tgt: str) -> Dict[str, Any]:
+    def compare_folders(self, src: str, tgt: str, mode: str = "auto") -> Dict[str, Any]:
         """Compare two folders or ZIP backup."""
-        self._diff_src = os.path.abspath(src)
-        self._diff_tgt = os.path.abspath(tgt)
-        res = compare_folders(src, tgt)
-        self._last_diff_result = res
+        with self._diff_lock:
+            if self._diff_cancel is not None:
+                return {"error": "busy"}
+            cancel = self._diff_cancel = threading.Event()
+        try:
+            res = compare_folders(src, tgt, mode=mode, cancel=cancel)
+            self._diff_src, self._diff_tgt = res.source_path, res.target_path
+            self._last_diff_result = res
+        finally:
+            with self._diff_lock:
+                self._diff_cancel = None
+        messages = self.get_ui_language()["messages"]
+        labels = {
+            "IDENTICAL": "전체 내용 일치", "SAMPLE_MATCH": "표본 일치", "SIZE_MATCH": "경로·크기 일치",
+            "UNVERIFIED": "판정 불가", "MODIFIED": "변경됨", "MISSING": "대상 누락", "NEW_IN_TARGET": "대상 신규",
+        }
         entries_out = [
             {
                 "status": e.status,
+                "status_label": messages.get(f"diff_status_{e.status.lower()}", labels[e.status]),
                 "rel_path": e.rel_path,
-                "source_size": human_size(e.source_size) if e.source_size else "-",
-                "target_size": human_size(e.target_size) if e.target_size else "-",
-                "detail": "대조 기준 일치 · 전체 본문 동일성 미확인" if e.status == "IDENTICAL" else e.detail,
+                "source_rel_path": e.source_rel_path,
+                "target_rel_path": e.target_rel_path,
+                "source_size": human_size(e.source_size) if e.source_size is not None else "-",
+                "target_size": human_size(e.target_size) if e.target_size is not None else "-",
+                "detail": " · ".join(messages.get(f"diff_reason_{reason}", DIFF_DETAILS[reason])
+                                     for reason in e.reasons),
+                "reasons": e.reasons,
             }
             for e in res.entries
         ]
         return {
             "identical": res.identical_count,
+            "sample_match": res.sample_count,
+            "size_match": res.size_count,
+            "unverified": res.unverified_count,
             "modified": res.modified_count,
             "missing": res.missing_count,
             "new_in_target": res.new_in_target_count,
             "entries": entries_out,
-            "source_path": self._diff_src,
-            "target_path": self._diff_tgt,
-            "is_source_zip": self._diff_src.lower().endswith(".zip"),
-            "is_target_zip": self._diff_tgt.lower().endswith(".zip"),
+            "source_path": res.source_path,
+            "target_path": res.target_path,
+            "is_source_zip": res.is_source_zip,
+            "is_target_zip": False,
+            "mode": res.mode,
+            "cancelled": res.cancelled,
+            "error_count": res.error_count,
+            "issue_counts": res.issue_counts,
+            "zip_duplicate_entries": sum(res.is_source_zip and bool(e.source_rel_path)
+                                         and "zip_duplicate" in e.reasons for e in res.entries),
+            "zip_encrypted_entries": res.issue_counts.get("zip_encrypted", 0),
         }
+
+    def cancel_folder_diff(self) -> dict:
+        with self._diff_lock:
+            if self._diff_cancel is None:
+                return {"cancelled": False}
+            self._diff_cancel.set()
+            return {"cancelled": True}
 
     def _resolve_diff_path(self, rel_path: str, target_type: str = "auto") -> Tuple[Optional[str], Optional[str]]:
         """Resolve absolute path for diff item. Returns (resolved_path, error_msg)."""
@@ -4343,9 +5555,11 @@ class WebviewApi:
         tgt = getattr(self, "_diff_tgt", None)
         if not src or not tgt:
             return None, "비교 세션 정보가 없습니다. 먼저 대조 비교를 실행하세요."
+        if not isinstance(rel_path, str) or relative_diff_path(rel_path) is None:
+            return None, "대조 결과의 상대 경로가 올바르지 않습니다."
 
-        is_src_zip = src.lower().endswith(".zip")
-        is_tgt_zip = tgt.lower().endswith(".zip")
+        is_src_zip = self._last_diff_result.is_source_zip
+        is_tgt_zip = not os.path.isdir(tgt)
 
         if target_type == "source":
             if is_src_zip:
@@ -4380,7 +5594,7 @@ class WebviewApi:
         resolved, err = self._resolve_diff_path(rel_path, target_type)
         if err:
             src = getattr(self, "_diff_src", None)
-            if src and src.lower().endswith(".zip") and target_type == "source":
+            if src and self._last_diff_result.is_source_zip and target_type == "source":
                 return self._reveal_file_location(src)
             return {"success": False, "error": err}
         return self._reveal_file_location(resolved)
@@ -4402,16 +5616,22 @@ class WebviewApi:
         if not dest:
             return {"saved": False}
 
-        headers = ["상태", "상대 경로", "기준 크기", "대상 크기", "상세 내용"]
+        english = self._language == "en"
+        headers = (["Status", "Relative path", "Baseline size", "Target size", "Details", "Result"]
+                   if english else ["상태", "상대 경로", "기준 크기", "대상 크기", "상세 내용", "판정"])
         rows = [
-            [e["status"], e["rel_path"], e["source_size"], e["target_size"], e["detail"]]
+            [e["status"], e["rel_path"], e["source_size"], e["target_size"], e["detail"], e.get("status_label", "")]
             for e in diff_data.get("entries", [])
         ]
-        ok = export_to_csv(dest, headers, rows)
-        return {"saved": ok, "path": dest}
+        try:
+            export_result_rows(Path(dest), headers, rows, "csv")
+        except OSError:
+            return {"saved": False, "error": "write"}
+        return {"saved": True, "path": dest}
 
     def export_diff_json(self, diff_data: Dict[str, Any]) -> Dict[str, Any]:
         """Export diff to JSON with lazy Tkinter init."""
+        import json
         import tkinter as tk
         from tkinter import filedialog
 
@@ -4427,8 +5647,13 @@ class WebviewApi:
         if not dest:
             return {"saved": False}
 
-        ok = export_to_json(dest, diff_data)
-        return {"saved": ok, "path": dest}
+        try:
+            payload = json.dumps(diff_data, ensure_ascii=False, indent=2)
+            with open(dest, "x", encoding="utf-8") as stream:
+                stream.write(payload)
+        except (OSError, ValueError, TypeError):
+            return {"saved": False, "error": "write"}
+        return {"saved": True, "path": dest}
 
     def open_external_url(self, url: str) -> bool:
         """Open an external URL in the default browser safely (only HTTP/HTTPS)."""
@@ -4547,6 +5772,8 @@ def launch_webview_gui(debug: bool = False):
     try:
         webview.start(gui="edgechromium", debug=debug, storage_path=cache_dir)
     finally:
+        api._stop_backup()
+        api._stop_pdf_merge()
         logger.removeHandler(handler)
         logger.setLevel(original_level)
         log_startup(

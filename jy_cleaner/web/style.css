@@ -58,6 +58,43 @@ body {
   line-height: 1.5;
 }
 
+#pdf-cancel[hidden],
+#pdf-progress[hidden] {
+  display: none;
+}
+
+#view-pdf .pdf-merge-list {
+  margin: 0 0 16px;
+  padding-left: 30px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.pdf-merge-list li {
+  padding: 6px 0;
+}
+
+.pdf-merge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  gap: 6px;
+  align-items: center;
+}
+
+.pdf-merge-path,
+.pdf-merge-note {
+  overflow-wrap: anywhere;
+}
+
+.pdf-merge-note {
+  margin: 8px 0;
+}
+
+.pdf-merge-progress {
+  width: 100%;
+  margin-top: 8px;
+}
+
 /* ---------------- Sidebar ---------------- */
 .sidebar {
   width: clamp(186px, 17.5vw, 268px);
@@ -394,6 +431,20 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+
+#search-tool-transfer[hidden] { display: none; }
+
+#search-tool-confirm {
+  max-width: min(36rem, 92vw);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  color: var(--text-main);
+}
+
+#search-tool-confirm::backdrop { background: rgb(0 0 0 / 45%); }
+#search-tool-confirm .control-bar { margin: 12px 0 0; }
 
 .scan-controls {
   min-inline-size: 0;

@@ -1,6 +1,6 @@
 # 제3자 소프트웨어 고지
 
-JY File Cleaner v2.5.1 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문의 조건을 따릅니다.
+JY File Cleaner v2.6.0 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문의 조건을 따릅니다.
 
 | 실제 동봉 구성 | 원문 위치와 출처 |
 | --- | --- |
@@ -17,7 +17,10 @@ JY File Cleaner v2.5.1 / Copyright (c) 2026 JYrun. 제3자 구성은 각 원문�
 | CFFI 2.1.1, pycparser 3.12, Bottle 0.13.4, proxy-tools 0.1.0 | [CFFI](licenses/cffi-2.1.1/LICENSE), [pycparser](licenses/pycparser-3.12/LICENSE), [Bottle](licenses/bottle-0.13.4/LICENSE), [proxy-tools BSD](licenses/proxy-tools-0.1.0/LICENSE.txt). proxy-tools의 별도 PyPI 라이선스 표기는 실제 코드에서 참조하는 원문과 다릅니다. [proxy-tools 소스 기준 원문](https://github.com/jtushman/proxy_tools/blob/ccd35a569b95bec271a59890780c7821756c548a/LICENSE.txt) |
 | packaging 26.3, tomli 2.5.0, defusedxml 0.7.1, typing_extensions 4.16.0 | packaging [LICENSE](licenses/packaging-26.3/LICENSE)·[APACHE](licenses/packaging-26.3/LICENSE.APACHE)·[BSD](licenses/packaging-26.3/LICENSE.BSD), [tomli](licenses/tomli-2.5.0/LICENSE), [defusedxml](licenses/defusedxml-0.7.1/LICENSE), [typing_extensions](licenses/typing_extensions-4.16.0/LICENSE). |
 | setuptools 84.0.0 및 PYZ의 backports.tarfile, jaraco.context·functools·text, more-itertools, packaging, wheel | [setuptools LICENSE](licenses/setuptools-84.0.0/LICENSE), [config NOTICE](licenses/setuptools-84.0.0/NOTICE), [검증기 NOTICE](licenses/setuptools-84.0.0/_validate_pyproject/NOTICE) 및 [실제 동봉 벤더 원문](licenses/setuptools-84.0.0/vendored/). [setuptools wheel](https://pypi.org/project/setuptools/84.0.0/) |
-| PyInstaller 6.22.3 · 부트로더·실행 지원 코드 | [공식 배포 예외](https://pyinstaller.org/en/v6.22.3/license.html) |
+| pypdf 7.4.2 · PDF 처리 | [BSD-3-Clause 원문](licenses/pypdf-7.4.2/LICENSE). Copyright (c) 2006–2008 Mathieu Fenniak, 일부 기여 Copyright (c) 2007 Ashish Kulkarni 및 Copyright (c) 2014 Steve Witham. [공식 7.4.2 LICENSE](https://github.com/py-pdf/pypdf/blob/7.4.2/LICENSE) |
+| cryptography 51.0.1 · PDF 암호 백엔드 및 Rust 확장 | [Apache-2.0 또는 BSD-3-Clause 원문](licenses/cryptography-51.0.1/licenses/)과 [wheel SBOM](licenses/cryptography-51.0.1/sboms/). Rust 의존성의 원문은 [cryptography-rust](licenses/cryptography-rust/), Rust 표준 라이브러리 고지는 [Rust-stdlib](licenses/Rust-stdlib/)에 있습니다. [공식 PyCA LICENSE](https://github.com/pyca/cryptography/blob/51.0.1/LICENSE) |
+| OpenSSL 4.1.1 · cryptography 확장에 정적 포함 | [Apache-2.0 원문](licenses/OpenSSL-4.1.1/LICENSE.txt) 및 [ACKNOWLEDGEMENTS](licenses/OpenSSL-4.1.1/ACKNOWLEDGEMENTS.md). CPython의 OpenSSL 3.5.7 DLL에는 위 별도 고지가 적용됩니다. [공식 OpenSSL 원문](https://github.com/openssl/openssl/blob/openssl-4.1.1/LICENSE.txt) |
+| PyInstaller 6.22.3 · 부트로더·실행 지원 코드 | [동봉 COPYING](licenses/PyInstaller-6.22.3/COPYING.txt) 및 [공식 배포 예외](https://pyinstaller.org/en/v6.22.3/license.html). |
 
 This software is based in part on the work of the Independent JPEG Group.
 
@@ -25,7 +28,7 @@ Portions of this software are copyright © The FreeType Project (www.freetype.or
 
 Windows CPython의 배포 조건과 런타임 설치 안내는 [DISTRIBUTION.md](DISTRIBUTION.md)에 있습니다.
 
-이 배포본은 pywebview의 `customize.js` 수정본을 사용합니다. MSHTML 전용 자산을 제외한 경우에도 창 설정이 브리지 초기화 뒤에 적용됩니다.
+v2.6.0은 정식 v2.5.1에서 검증한 pywebview의 `customize.js` 수정본을 사용합니다. MSHTML 전용 자산을 제외한 경우에도 창 설정이 브리지 초기화 뒤에 적용됩니다.
 
 ## English notice
 
